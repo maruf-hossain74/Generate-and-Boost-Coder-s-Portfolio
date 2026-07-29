@@ -283,6 +283,143 @@ router.post("/reset-password", async (req, res) => {
   }
 });
 
+router.get("/github", (req, res) => {
+  const redirectUri = `${req.protocol}://${req.get("host")}/api/auth/github/callback`;
+  const url = `https://github.com/login/oauth/authorize?client_id=${process.env.GITHUB_CLIENT_ID}&redirect_uri=${redirectUri}&scope=user:email`;
+  res.redirect(url);
+});
+
+router.get("/github/callback", async (req, res) => {
+  try {
+    const { code } = req.query;
+    if (!code) {
+      return res.redirect(`${process.env.CORS_ORIGIN || "http://localhost:5173"}/login?error=no_code`);
+    }
+
+    const tokenResponse = await axios.post(
+      "https://github.com/login/oauth/access_token",
+      {
+        client_id: process.env.GITHUB_CLIENT_ID,
+        client_secret: process.env.GITHUB_CLIENT_SECRET,
+        code,
+      },
+      { headers: { Accept: "application/json" } }
+    );
+
+    const accessToken = tokenResponse.data.access_token;
+    if (!accessToken) {
+      return res.redirect(`${process.env.CORS_ORIGIN || "http://localhost:5173"}/login?error=invalid_token`);
+    }
+
+    const userResponse = await axios.get("https://api.github.com/user", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    const profile = userResponse.data;
+    const githubId = String(profile.id);
+
+    let email = profile.email;
+    if (!email) {
+      const emailsResponse = await axios.get("https://api.github.com/user/emails", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const primary = emailsResponse.data.find((e) => e.primary);
+      email = primary ? primary.email : `${githubId}@github.user`;
+    }
+
+    let user = await User.findOne({ providerId: githubId, provider: "github" });
+
+    if (!user) {
+      user = await User.findOne({ email: email.toLowerCase() });
+      if (user) {
+        user.provider = "github";
+        user.providerId = githubId;
+        if (profile.avatar_url) user.avatar = profile.avatar_url;
+        await user.save();
+      } else {
+        user = await User.create({
+          email: email.toLowerCase(),
+          displayName: profile.name || profile.login || email.split("@")[0],
+          avatar: profile.avatar_url || "",
+          provider: "github",
+          providerId: githubId,
+        });
+        await createUserStats(user._id);
+      }
+    }
+
+    const token = generateToken(user);
+    const frontendUrl = process.env.CORS_ORIGIN || "http://localhost:5173";
+    res.redirect(`${frontendUrl}/login?token=${token}`);
+  } catch {
+    const frontendUrl = process.env.CORS_ORIGIN || "http://localhost:5173";
+    res.redirect(`${frontendUrl}/login?error=oauth_failed`);
+  }
+});
+
+router.get("/google", (req, res) => {
+  const redirectUri = `${req.protocol}://${req.get("host")}/api/auth/google/callback`;
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${process.env.GOOGLE_CLIENT_ID}&redirect_uri=${redirectUri}&response_type=code&scope=openid%20email%20profile`;
+  res.redirect(url);
+});
+
+router.get("/google/callback", async (req, res) => {
+  try {
+    const { code } = req.query;
+    if (!code) {
+      return res.redirect(`${process.env.CORS_ORIGIN || "http://localhost:5173"}/login?error=no_code`);
+    }
+
+    const tokenResponse = await axios.post("https://oauth2.googleapis.com/token", {
+      code,
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${req.protocol}://${req.get("host")}/api/auth/google/callback`,
+      grant_type: "authorization_code",
+    });
+
+    const idToken = tokenResponse.data.id_token;
+    if (!idToken) {
+      return res.redirect(`${process.env.CORS_ORIGIN || "http://localhost:5173"}/login?error=invalid_token`);
+    }
+
+    const verifyResponse = await axios.get(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
+    const payload = verifyResponse.data;
+
+    if (!payload.email) {
+      return res.redirect(`${process.env.CORS_ORIGIN || "http://localhost:5173"}/login?error=invalid_token`);
+    }
+
+    let user = await User.findOne({ providerId: payload.sub, provider: "google" });
+
+    if (!user) {
+      user = await User.findOne({ email: payload.email.toLowerCase() });
+      if (user) {
+        user.provider = "google";
+        user.providerId = payload.sub;
+        if (payload.picture) user.avatar = payload.picture;
+        await user.save();
+      } else {
+        user = await User.create({
+          email: payload.email.toLowerCase(),
+          displayName: payload.name || payload.email.split("@")[0],
+          avatar: payload.picture || "",
+          provider: "google",
+          providerId: payload.sub,
+        });
+        await createUserStats(user._id);
+      }
+    }
+
+    const token = generateToken(user);
+    const frontendUrl = process.env.CORS_ORIGIN || "http://localhost:5173";
+    res.redirect(`${frontendUrl}/login?token=${token}`);
+  } catch {
+    const frontendUrl = process.env.CORS_ORIGIN || "http://localhost:5173";
+    res.redirect(`${frontendUrl}/login?error=oauth_failed`);
+  }
+});
+
 router.get("/me", auth, (req, res) => {
   res.json({ user: req.user.toPublicJSON() });
 });

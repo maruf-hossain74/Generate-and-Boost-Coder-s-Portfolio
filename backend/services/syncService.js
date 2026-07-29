@@ -22,8 +22,12 @@ async function syncUser(userId) {
     if (connections.length === 0) return;
 
     let totalSolved = 0;
-    let maxCfRating = 0;
-    let currentCfRating = 0;
+    let maxCfRating = 0, currentCfRating = 0;
+    let maxLcRating = 0, currentLcRating = 0;
+    let maxCcRating = 0, currentCcRating = 0;
+    let maxHrRating = 0, currentHrRating = 0;
+    let maxAtRating = 0, currentAtRating = 0;
+    let maxGfgRating = 0, currentGfgRating = 0;
     let maxStreak = 0;
     let currentStreak = 0;
 
@@ -31,12 +35,27 @@ async function syncUser(userId) {
       const fetcher = fetchers[conn.platform];
       if (!fetcher) continue;
 
-      const data = await fetcher.fetch(conn.handle);
+      const data = await fetcher.fetch(conn.handle, userId);
       if (!data) continue;
 
       if (conn.platform === "codeforces") {
         currentCfRating = data.rating || 0;
         maxCfRating = data.maxRating || 0;
+      } else if (conn.platform === "leetcode") {
+        currentLcRating = data.rating || 0;
+        maxLcRating = data.maxRating || 0;
+      } else if (conn.platform === "codechef") {
+        currentCcRating = data.rating || 0;
+        maxCcRating = data.maxRating || 0;
+      } else if (conn.platform === "hackerrank") {
+        currentHrRating = data.rating || 0;
+        maxHrRating = data.maxRating || 0;
+      } else if (conn.platform === "atcoder") {
+        currentAtRating = data.rating || 0;
+        maxAtRating = data.maxRating || 0;
+      } else if (conn.platform === "geeksforgeeks") {
+        currentGfgRating = data.rating || 0;
+        maxGfgRating = data.maxRating || 0;
       }
 
       totalSolved += data.totalSolved || 0;
@@ -66,14 +85,23 @@ async function syncUser(userId) {
       await conn.save();
     }
 
+    const allRatings = [currentCfRating, currentLcRating, currentCcRating, currentHrRating, currentAtRating, currentGfgRating].filter(r => r > 0);
+    const avgRating = allRatings.length > 0 ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length : 0;
+    const earnedPoints = 0.5 * avgRating + 0.25 * totalSolved + 0.25 * maxStreak;
+
     await UserStats.findOneAndUpdate(
       { userId },
       {
         totalSolved,
-        maxCfRating,
-        currentCfRating,
+        maxCfRating, currentCfRating,
+        maxLcRating, currentLcRating,
+        maxCcRating, currentCcRating,
+        maxHrRating, currentHrRating,
+        maxAtRating, currentAtRating,
+        maxGfgRating, currentGfgRating,
         dayStreak: currentStreak,
         bestStreak: maxStreak,
+        earnedPoints: Math.round(earnedPoints * 100) / 100,
         lastUpdated: new Date(),
       }
     );

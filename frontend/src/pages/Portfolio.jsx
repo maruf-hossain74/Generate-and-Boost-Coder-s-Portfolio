@@ -1,8 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { Star, Share2, FileText, Copy, Check } from "lucide-react";
+import { Star, Share2, FileText, Copy, Check, TrendingUp, ChevronDown, ChevronUp } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
+import Logo from "../components/Logo";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+
+const PLATFORM_LABELS = {
+  leetcode: "LeetCode",
+  codeforces: "Codeforces",
+  hackerrank: "HackerRank",
+  codechef: "CodeChef",
+  atcoder: "AtCoder",
+  geeksforgeeks: "GeeksforGeeks",
+  github: "GitHub",
+};
 
 const BADGE_DEFS = [
   { key: "dayStreak", min: 50, label: "50+ Day Streak", icon: "🔥" },
@@ -44,10 +56,12 @@ export default function Portfolio() {
   const { codefolioId } = useParams();
   const { user: authUser } = useAuth();
   const navigate = useNavigate();
+  const portfolioRef = useRef(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [pdfExporting, setPdfExporting] = useState(false);
 
   const targetId = codefolioId || authUser?.codefolioId;
 
@@ -85,6 +99,30 @@ export default function Portfolio() {
     }
   };
 
+  const handleExportPDF = async () => {
+    setPdfExporting(true);
+    try {
+      const { default: jsPDF } = await import("jspdf");
+      const html2canvas = (await import("html2canvas")).default;
+      const element = portfolioRef.current;
+      if (!element) return;
+      const canvas = await html2canvas(element, {
+        backgroundColor: "#090d14",
+        scale: 2,
+      });
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`${targetId || "portfolio"}-codefolio.pdf`);
+    } catch {
+      /* PDF export failed silently */
+    } finally {
+      setPdfExporting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-app-bg flex items-center justify-center">
@@ -109,13 +147,23 @@ export default function Portfolio() {
   const isOwn = authUser?._id === user._id;
 
   return (
-    <div className="min-h-screen bg-app-bg p-6 lg:p-10 max-w-6xl mx-auto">
+    <div className="min-h-screen bg-app-bg p-6 lg:p-10 max-w-6xl mx-auto" ref={portfolioRef}>
       <header className="flex justify-between items-center mb-12">
+        <Logo className="h-8 w-auto" />
         <div className="space-x-4">
-          {!authUser && (
-            <Link to="/login" className="bg-gray-800 px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition">
-              Sign In
+          {authUser ? (
+            <Link to="/dashboard" className="bg-gray-800 px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition">
+              Dashboard
             </Link>
+          ) : (
+            <>
+              <Link to="/" className="bg-gray-800 px-4 py-2 rounded-lg text-sm hover:bg-gray-700 transition">
+                Portfolios
+              </Link>
+              <Link to="/login" className="bg-accent-cyan text-body-text px-4 py-2 rounded-lg text-sm font-bold hover:bg-cyan-400 transition">
+                Sign In
+              </Link>
+            </>
           )}
         </div>
       </header>
@@ -160,13 +208,31 @@ export default function Portfolio() {
         </div>
       </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-sidebar-bg p-6 lg:p-8 rounded-2xl border border-gray-800 mb-8">
-        <StatItem value={stats.totalSolved?.toLocaleString() || "0"} label="Problems Solved" color="text-accent-cyan" />
-        <StatItem value={stats.maxCfRating?.toLocaleString() || "0"} label="Max CF Rating" color="text-accent-purple" />
-        <StatItem value={stats.dayStreak?.toString() || "0"} label="Day Streak" color="text-accent-orange" />
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-sidebar-bg p-6 lg:p-8 rounded-2xl border border-gray-800 mb-6">
+        <StatItem value={stats.totalSolved?.toLocaleString() || "0"} label="Total Solved" color="text-accent-cyan" />
+        <StatItem value={stats.bestStreak?.toString() || "0"} label="Max Streak" color="text-accent-orange" />
+        <StatItem value={stats.dayStreak?.toString() || "0"} label="Current Streak" color="text-accent-orange" />
         <StatItem value={stats.globalRank ? `#${stats.globalRank.toLocaleString()}` : "—"} label="Global Rank" color="text-accent-purple" />
         <StatItem value={stats.platformsConnected?.toString() || "0"} label="Platforms" color="text-accent-green" />
       </div>
+
+      {platforms && platforms.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          {platforms.map((p) => {
+            const platLabel = PLATFORM_LABELS[p.platform] || p.platform;
+            return (
+              <PlatformBlock
+                key={p.platform}
+                platform={p}
+                platLabel={platLabel}
+                dayStreak={stats.dayStreak}
+                bestStreak={stats.bestStreak}
+                targetId={targetId}
+              />
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex gap-3 mb-8 justify-center sm:justify-start">
         <button
@@ -176,8 +242,12 @@ export default function Portfolio() {
           {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
           {copied ? "Copied!" : "Share Portfolio"}
         </button>
-        <button className="flex items-center gap-2 bg-gray-800 text-text-muted px-4 py-2 rounded-lg text-sm font-bold border border-gray-700 hover:bg-gray-700 transition">
-          <FileText className="w-4 h-4" /> Export PDF
+        <button
+          onClick={handleExportPDF}
+          disabled={pdfExporting}
+          className="flex items-center gap-2 bg-gray-800 text-text-muted px-4 py-2 rounded-lg text-sm font-bold border border-gray-700 hover:bg-gray-700 transition disabled:opacity-50"
+        >
+          <FileText className="w-4 h-4" /> {pdfExporting ? "Exporting..." : "Export PDF"}
         </button>
       </div>
 
@@ -225,6 +295,102 @@ export default function Portfolio() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function PlatformBlock({ platform, platLabel, dayStreak, bestStreak, targetId }) {
+  const [showChart, setShowChart] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [loadingChart, setLoadingChart] = useState(false);
+
+  const fetchHistory = async () => {
+    if (history.length > 0) {
+      setShowChart(!showChart);
+      return;
+    }
+    setLoadingChart(true);
+    setShowChart(true);
+    try {
+      const res = await api.get(`/user/portfolio/${targetId}/rating-history/${platform.platform}`);
+      setHistory(res.data.history || []);
+    } catch {
+      setHistory([]);
+    } finally {
+      setLoadingChart(false);
+    }
+  };
+
+  return (
+    <div className="bg-sidebar-bg p-5 rounded-2xl border border-gray-800">
+      <h3 className="text-sm font-bold mb-3 uppercase tracking-wider text-accent-cyan">{platLabel}</h3>
+      <div className="space-y-2">
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Problems Solved</span>
+          <span className="font-mono font-bold">{platform.totalSolved?.toLocaleString() || "0"}</span>
+        </div>
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Max Rating</span>
+          <span className="font-mono font-bold text-accent-purple">{platform.maxRating || "—"}</span>
+        </div>
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Current Rating</span>
+          <span className="font-mono text-text-muted">{platform.rating || "—"}</span>
+        </div>
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Current Streak</span>
+          <span className="font-mono text-accent-orange">{dayStreak || "0"}d</span>
+        </div>
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Max Streak</span>
+          <span className="font-mono text-text-muted">{bestStreak || "0"}d</span>
+        </div>
+      </div>
+      {(platform.maxRating > 0 || platform.rating > 0) && (
+        <div className="mt-3 pt-3 border-t border-gray-800">
+          <button
+            onClick={fetchHistory}
+            className="flex items-center gap-1 text-xs text-text-muted hover:text-accent-cyan transition-colors"
+          >
+            <TrendingUp className="w-3 h-3" />
+            <span>Rating History</span>
+            {showChart ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+          {showChart && (
+            <div className="mt-3">
+              {loadingChart ? (
+                <p className="text-xs text-text-muted">Loading...</p>
+              ) : history.length > 0 ? (
+                <ResponsiveContainer width="100%" height={120}>
+                  <LineChart data={history}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                    <XAxis dataKey="date" hide />
+                    <YAxis domain={["dataMin - 50", "dataMax + 50"]} hide />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#1a2235",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                      }}
+                      labelFormatter={(label) => new Date(label).toLocaleDateString()}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="rating"
+                      stroke="#13d4f1"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-xs text-text-muted">No rating history data available yet.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

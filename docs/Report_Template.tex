@@ -1,0 +1,395 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}      % images; [demo] option shows black boxes if files are missing
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}         % [H] placement for figures/tables
+\usepackage{tikz}          % for architecture / flow diagrams
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+
+\geometry{a4paper, margin=1in}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
+
+% ============================================================
+%  EDIT THESE FIELDS FOR YOUR PROJECT
+% ============================================================
+\newcommand{\projectTitle}{PROJECT TITLE HERE}
+\newcommand{\courseCode}{CSE 300}
+\newcommand{\courseTitle}{Software Development Project}
+\newcommand{\sessionYear}{2021-2022}
+\newcommand{\studentOneName}{Student One Name}
+\newcommand{\studentOneRoll}{22102XXX}
+\newcommand{\studentOneReg}{10XXX}
+\newcommand{\studentTwoName}{Student Two Name}
+\newcommand{\studentTwoRoll}{22102XXX}
+\newcommand{\studentTwoReg}{10XXX}
+\newcommand{\supervisorName}{Dr. A.H.M. Kamal}
+\newcommand{\supervisorDesignation}{Professor}
+\newcommand{\deptName}{Department of Computer Science and Engineering}
+\newcommand{\uniName}{Jatiya Kabi Kazi Nazrul Islam University}
+\newcommand{\uniLocation}{Trishal, Mymensingh}
+\newcommand{\submissionDate}{DD Month, YYYY}
+% ============================================================
+
+\title{\projectTitle}
+\author{}
+\date{}
+
+\begin{document}
+
+% ---------------------------------------------------------------
+% TITLE PAGE
+% ---------------------------------------------------------------
+\begin{titlepage}
+\begin{center}
+    % \includegraphics[width=3cm]{image/university_logo.png} % uncomment when logo file is added
+
+    \vspace{1cm}
+    {\Large\textbf{Project Report}}\\[2pt]
+    {\large on}\\[6pt]
+    {\Huge\textbf{\projectTitle}}\\[1.2cm]
+
+    [This project report is submitted in partial fulfilment of the requirements for\\
+    the degree of B.Sc. (Engg.) in Computer Science and Engineering]\\[0.8cm]
+
+    Course: \courseCode\\[4pt]
+    Course Title: \courseTitle\\[4pt]
+    Session: \sessionYear\\[1.2cm]
+
+    \begin{minipage}[t]{0.45\textwidth}
+        \underline{\Large\emph{Submitted By}}\\[8pt]
+        \textbf{\studentOneName}\\
+        Roll: \studentOneRoll\\
+        Reg: \studentOneReg\\[10pt]
+        \textbf{\studentTwoName}\\
+        Roll: \studentTwoRoll\\
+        Reg: \studentTwoReg
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.45\textwidth}
+        \underline{\Large\emph{Submitted to}}\\[8pt]
+        {\large \supervisorName}\\[4pt]
+        \supervisorDesignation\\
+        \deptName\\
+        \uniName
+    \end{minipage}
+
+    \vfill
+    \deptName\\
+    \uniName\\
+    \uniLocation\\
+    \submissionDate
+\end{center}
+\end{titlepage}
+
+% ---------------------------------------------------------------
+% BOARD OF EXAMINERS
+% ---------------------------------------------------------------
+\begin{center}
+    \textbf{\Large BOARD OF EXAMINERS}
+\end{center}
+\vspace{0.8cm}
+
+\noindent
+\begin{minipage}{0.6\textwidth}
+    1. \supervisorName \\
+    \supervisorDesignation, \deptName, \uniName \\[1.2cm]
+    \rule{6cm}{0.4pt}\\
+    Signature (Chairman)
+\end{minipage}
+
+\vspace{1cm}
+\noindent 2. Name of Internal Member \hfill \rule{5cm}{0.4pt}\\
+\phantom{2.} Signature (Member)
+
+\vspace{1cm}
+\noindent 3. Name of Internal Member \hfill \rule{5cm}{0.4pt}\\
+\phantom{3.} Signature (Member)
+
+\vspace{1cm}
+\noindent 4. Name of External Member \hfill \rule{5cm}{0.4pt}\\
+\phantom{4.} Signature (Member)
+
+\vspace{1cm}
+\noindent\rule{\linewidth}{0.4pt}
+
+\vspace{0.5cm}
+\noindent As a supervisor, I authorize that the work is done under my guidance. I have
+approved the submission of this report to go for an evaluation.
+
+\vspace{0.8cm}
+\noindent Date: \submissionDate \hfill \rule{5cm}{0.4pt}\\
+\hfill Signature\\
+\hfill \supervisorName\\
+\hfill \supervisorDesignation
+
+\newpage
+
+% ---------------------------------------------------------------
+% CANDIDATE'S DECLARATION
+% ---------------------------------------------------------------
+\begin{center}
+    \textbf{\Large CANDIDATE'S DECLARATION AND SUPERVISOR'S APPROVAL}
+\end{center}
+\vspace{0.8cm}
+
+\noindent As candidates, we declare that this project is our own work and has not been
+submitted in any other form for another degree or diploma at any university or other
+institute of tertiary education. Information derived from the published and unpublished
+work of others has been acknowledged in the text and a list of references is given.
+
+\vspace{1.2cm}
+\noindent Date: \submissionDate \hfill \rule{5cm}{0.4pt}\\
+\hfill Signature\\
+\hfill \studentOneName
+
+\vspace{1cm}
+\noindent Date: \submissionDate \hfill \rule{5cm}{0.4pt}\\
+\hfill Signature\\
+\hfill \studentTwoName
+
+\newpage
+
+% ---------------------------------------------------------------
+% ACKNOWLEDGEMENT
+% ---------------------------------------------------------------
+\section*{Acknowledgement}
+\addcontentsline{toc}{section}{Acknowledgement}
+
+We would like to express our sincere gratitude to [open-source communities / tools /
+frameworks used] for making the development of \projectTitle{} possible. We also thank
+the mentors and peers who provided valuable feedback during development, and above all
+our respected supervisor \supervisorName{} for guiding us throughout this project.
+
+\newpage
+
+% ---------------------------------------------------------------
+% ABSTRACT
+% ---------------------------------------------------------------
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+[200-300 word abstract: state the real-world problem, your solution and how it works,
+the technology stack used, the key quantitative result/metric achieved, and why the
+work matters. Write as a single paragraph.]
+
+\vspace{0.6cm}
+\noindent\textbf{Keywords:} keyword1, keyword2, keyword3, keyword4, keyword5.
+
+\newpage
+\tableofcontents
+\newpage
+
+% =================================================================
+% CHAPTER 1 -- INTRODUCTION
+% =================================================================
+\section{Introduction}
+
+\subsection{Introduction}
+[Describe the real-world problem in plain language and why it matters now.]
+
+\subsection{Objectives}
+\begin{itemize}
+    \item [Objective 1]
+    \item [Objective 2]
+    \item [Objective 3]
+\end{itemize}
+
+\subsection{Motivation}
+\begin{itemize}
+    \item [What practical/personal pain point motivated this project]
+    \item [Another motivating factor]
+\end{itemize}
+
+\subsection{Summary of Introduction}
+[2-3 sentences recapping this chapter.]
+
+\newpage
+
+% =================================================================
+% CHAPTER 2 -- BACKGROUND STUDY
+% =================================================================
+\section{Background Study}
+
+\subsection{Background}
+[Prior approaches / domain context / why the traditional way falls short.]
+
+\subsection{Comparison with Related Works}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Feature} & \textbf{Existing / Competitor} & \textbf{Your System} \\
+\midrule
+Cost            & [ ]  & [ ] \\
+Scope           & [ ]  & [ ] \\
+Key capability  & [ ]  & [ ] \\
+\bottomrule
+\end{tabular}
+\caption{Comparison with existing solutions}
+\label{tab:comparison}
+\end{table}
+
+\subsection{Functional and Software Requirements}
+
+\textbf{Functional Requirements}
+\begin{itemize}
+    \item [Module 1 -- what it must do]
+    \item [Module 2 -- what it must do]
+\end{itemize}
+
+\textbf{Non-Functional Requirements}
+\begin{itemize}
+    \item \textbf{Performance:} [ ]
+    \item \textbf{Privacy/Security:} [ ]
+    \item \textbf{Usability:} [ ]
+\end{itemize}
+
+\textbf{Software Stack}
+\begin{itemize}
+    \item \textbf{Frontend:} [ ]
+    \item \textbf{Backend / AI service:} [ ]
+    \item \textbf{Other libraries:} [ ]
+\end{itemize}
+
+\subsection{Summary of Background Study}
+[2-3 sentences recapping this chapter.]
+
+\newpage
+
+% =================================================================
+% CHAPTER 3 -- METHODOLOGY
+% =================================================================
+\section{Methodology}
+
+\subsection{System / Application Flow}
+\begin{enumerate}
+    \item \textbf{Input Acquisition:} [ ]
+    \item \textbf{Processing:} [ ]
+    \item \textbf{Core Logic / AI Interaction:} [ ]
+    \item \textbf{Output / State Update:} [ ]
+    \item \textbf{Error Handling:} [ ]
+\end{enumerate}
+
+% Optional architecture/flow diagram -- edit the TikZ nodes below or delete this block
+\begin{figure}[H]
+\centering
+\resizebox{0.9\textwidth}{!}{%
+\begin{tikzpicture}[node distance=2cm]
+    \tikzset{
+        process/.style={rectangle, minimum width=3cm, minimum height=1.5cm,
+            text centered, align=center, draw=black, fill=blue!10, rounded corners},
+        device/.style={rectangle, minimum width=2.5cm, minimum height=1.5cm,
+            text centered, align=center, draw=black, fill=gray!20},
+        arrow/.style={thick,->,>=stealth}
+    }
+    \node (input) [device] {Input};
+    \node (process) [process, right=of input] {Processing};
+    \node (output) [device, right=of process] {Output};
+    \draw [arrow] (input) -- (process);
+    \draw [arrow] (process) -- (output);
+\end{tikzpicture}}
+\caption{High-level system flow diagram}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Module Breakdown}
+
+\textbf{Module 1: [Name]}
+\begin{itemize}
+    \item [Responsibility]
+\end{itemize}
+
+\textbf{Module 2: [Name]}
+\begin{itemize}
+    \item [Responsibility]
+\end{itemize}
+
+\subsection{Component / Function Documentation}
+% Only needed for code-heavy projects -- delete if not applicable
+
+\textbf{[ComponentName.jsx / .py]}
+
+\textit{Purpose:} [ ]
+
+\textit{Key Functions:}
+\begin{itemize}
+    \item \textbf{functionName()} -- Purpose: [ ]. Parameters: [ ]. Returns: [ ].
+\end{itemize}
+
+\textit{State Variables:} [ ]
+
+\subsection{Summary of Methodology}
+[2-3 sentences recapping this chapter.]
+
+\newpage
+
+% =================================================================
+% CHAPTER 4 -- DESIGN AND IMPLEMENTATION
+% =================================================================
+\section{Design and Implementation}
+
+\subsection{User Interface / System Design}
+[Design system, theme, layout, accessibility notes.]
+
+% Screenshot placeholder
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.9\textwidth]{image/screenshot.jpg}
+    \caption{[Screenshot / UI description]}
+    \label{fig:ui}
+\end{figure}
+
+\subsection{Tools}
+\begin{itemize}
+    \item \textbf{[Tool/Framework 1]:} [why chosen]
+    \item \textbf{[Tool/Framework 2]:} [why chosen]
+\end{itemize}
+
+\subsection{Summary of Design and Implementation}
+[2-3 sentences recapping this chapter.]
+
+\newpage
+
+% =================================================================
+% CHAPTER 5 -- CONCLUSION
+% =================================================================
+\section{Conclusion}
+
+\subsection{Limitations of the Project}
+\begin{itemize}
+    \item [Limitation 1]
+    \item [Limitation 2]
+\end{itemize}
+
+\subsection{Future Scope}
+\begin{itemize}
+    \item [Future work 1]
+    \item [Future work 2]
+\end{itemize}
+
+\subsection{Conclusion}
+[One paragraph: problem solved, how, and the impact.]
+
+\subsection{Summary of Conclusion}
+[2-3 sentences recapping this chapter.]
+
+\newpage
+
+% =================================================================
+% REFERENCES
+% =================================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}
+    \item Reference Title -- Source, \url{https://example.com}
+    \item Reference Title -- Source, \url{https://example.com}
+\end{enumerate}
+
+\end{document}

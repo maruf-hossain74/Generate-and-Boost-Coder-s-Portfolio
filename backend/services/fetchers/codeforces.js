@@ -1,4 +1,5 @@
 const axios = require("axios");
+const RatingHistory = require("../../models/RatingHistory");
 
 const CF_API = "https://codeforces.com/api";
 
@@ -28,16 +29,30 @@ function getRankLabel(rating) {
   return "Newbie";
 }
 
-async function fetch(handle) {
+async function fetch(handle, userId) {
   try {
-    const [infoRes, statusRes] = await Promise.all([
+    const [infoRes, statusRes, ratingRes] = await Promise.all([
       axios.get(`${CF_API}/user.info?handles=${handle}`),
       axios.get(`${CF_API}/user.status?handle=${handle}&from=1&count=10000`),
+      axios.get(`${CF_API}/user.rating?handle=${handle}`).catch(() => null),
     ]);
 
     if (infoRes.data?.status !== "OK") return null;
     const user = infoRes.data.result[0];
     if (!user) return null;
+
+    if (ratingRes?.data?.status === "OK" && ratingRes.data.result && userId) {
+      const historyOps = ratingRes.data.result.map((entry) => ({
+        updateOne: {
+          filter: { userId, platform: "codeforces", date: new Date(entry.ratingUpdateTimeSeconds * 1000) },
+          update: { $set: { rating: entry.newRating } },
+          upsert: true,
+        },
+      }));
+      if (historyOps.length > 0) {
+        await RatingHistory.bulkWrite(historyOps, { ordered: false });
+      }
+    }
 
     const submissions = statusRes.data?.result || [];
     const solved = new Set();

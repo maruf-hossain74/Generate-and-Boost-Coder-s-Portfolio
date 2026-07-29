@@ -84,3 +84,145 @@
 - Added `"body-text": "var(--color-body-text)"` to `tailwind.config.js` colors
 - **Root cause**: CSS variable `--color-body-text` existed in `index.css` but had no corresponding Tailwind utility class — all previous `text-body-text` fixes across the codebase produced zero CSS and silently did nothing
 - Now `text-body-text` properly resolves to `#ffffff` in dark mode and `#0f172a` in light mode
+
+## 2026-07-28 — Phase 16: Fix Known Issues & Complete Missing Features
+
+### SRS Compliance Fixes
+
+- **Wired Google & GitHub OAuth buttons** (`frontend/src/pages/Login.jsx`, `backend/routes/auth.js`):
+  - Added `GET /api/auth/github` and `GET /api/auth/google` redirect endpoints
+  - Added `GET /api/auth/github/callback` and `GET /api/auth/google/callback` — handle provider callback, exchange code for token, upsert user, redirect to frontend with JWT
+  - Login page reads `?token=` query param on mount to auto-authenticate after OAuth
+
+- **Implemented PDF Export** (`frontend/src/pages/Portfolio.jsx`, `Landing.jsx`):
+  - Installed `jspdf` + `html2canvas`
+  - Portfolio page: wraps content in a ref, captures with html2canvas on button click, renders into a jsPDF document
+  - Landing demo card: same approach with `#demo-profile-card` element
+
+- **Fixed Portfolio public header** (`frontend/src/pages/Portfolio.jsx`):
+  - Added `Logo` component (clickable CodeFolio PNG)
+  - Added nav links: "Dashboard" (if authenticated) or "Portfolios" + "Sign In" (if unauthenticated)
+
+- **Created Pricing & Blog pages** (`frontend/src/pages/Pricing.jsx`, `Blog.jsx`, `App.jsx`):
+  - Pricing page: 3-tier card layout (Free/Pro/Enterprise)
+  - Blog page: article listing with dates and excerpts
+  - Both routed under public layout at `/pricing` and `/blog`
+
+- **Fixed demo profile name** (`frontend/src/pages/Landing.jsx`):
+  - Changed "Muhammad SaiKat" → "Maruf Hossain"
+  - Updated handle to "@maruf_codes"
+
+- **Fixed protected portfolio route** (`frontend/src/App.jsx`):
+  - Added `:codefolioId` param to protected `<Route path="/portfolio/:codefolioId">`
+  - Kept param-less `"/portfolio"` as fallback for authenticated users without a URL param
+
+### Backend Fixes
+
+- **Computed rankChange in leaderboard** (`backend/routes/leaderboard.js`):
+  - `GET /api/leaderboard` now reads/writes `LeaderboardCache` per user
+  - `rankChange = cache.rank - currentRank` (negative = dropped, positive = climbed)
+  - Frontend `Leaderboard.jsx` now reads `entry.rankChange` instead of hardcoded `0`
+
+- **Replaced stub platform validators** (`backend/routes/platforms.js`):
+  - `hackerrank`: checks `GET /rest/hackers/{handle}/recent_challenges` returns 200
+  - `codechef`: fetches user page, verifies it's not a 404/error page
+  - `atcoder`: fetches `https://atcoder.jp/users/{handle}`, checks 200
+  - `geeksforgeeks`: fetches profile URL, checks 200
+
+- **Removed duplicate heatmap rendering** (`frontend/src/pages/Dashboard.jsx`):
+  - Extracted `getLevel()` helper function
+  - Removed the unused `cells` array that duplicated the grid rendering
+  - Month labels computed in a single loop, grid rendered once
+
+### Testing
+
+- **Set up Jest** (`backend/package.json`, `backend/__tests__/auth.test.js`, `backend/__tests__/syncService.test.js`):
+  - Added `"test": "jest --forceExit"` script
+  - Auth middleware: 5 tests (no header, bad header, invalid token, user not found, valid token)
+  - SyncService: 2 tests (no connections returns early, connected platforms update stats)
+  - **7 tests passing**
+
+### Documentation
+
+- Updated `docs/status.md` — accurate per-phase breakdown, known issues table with fix status
+- Updated `docs/tasks.md` — Phase 16 marked complete, Phase 17 added for production deployment
+
+## 2026-07-29 — Phase 18: Bug Fixes, Enhancements & Feature Updates
+
+### Backend Changes
+
+- **UserStats model** (`backend/models/UserStats.js`): Added per-platform rating fields (`currentLcRating`, `maxLcRating`, `currentCcRating`, `maxCcRating`, `currentHrRating`, `maxHrRating`, `currentAtRating`, `maxAtRating`, `currentGfgRating`, `maxGfgRating`) and `earnedPoints` field.
+
+- **syncService** (`backend/services/syncService.js`): Now stores per-platform ratings from each fetcher. Computes `earnedPoints = 0.5*avg(all ratings) + 0.25*totalSolved + 0.25*maxStreak`. Passes `userId` to fetchers for rating history saving.
+
+- **Leaderboard route** (`backend/routes/leaderboard.js`):
+  - Global leaderboard now sorts by `earnedPoints` descending (new formula).
+  - Platform-specific routes dynamically select the correct rating field per platform (e.g., CodeChef → `currentCcRating`).
+  - Returns `score` (computed points) and `platformRating` in responses.
+  - Search also uses new scoring formula for rank computation.
+
+- **Stats route** (`backend/routes/stats.js`):
+  - Dashboard endpoint: returns `earnedPoints`, computes `globalRank` dynamically by counting users with higher scores.
+  - Platform endpoint: returns per-platform rating instead of always Codeforces rating.
+  - New `/stats/rating-history/:platform` endpoint (auth-protected).
+
+- **User route** (`backend/routes/user.js`):
+  - Profile update now accepts `badges` array and saves it to User model.
+  - Portfolio endpoint returns per-platform ratings (current + max) alongside platform data.
+  - New public `/user/portfolio/:codefolioId/rating-history/:platform` endpoint for portfolio rating charts.
+
+- **New model** (`backend/models/RatingHistory.js`): Stores per-user per-platform rating history over time.
+
+- **Codeforces fetcher** (`backend/services/fetchers/codeforces.js`): Updated to fetch rating history from CF API and save to RatingHistory collection.
+
+### Frontend Changes
+
+- **Dashboard** (`frontend/src/pages/Dashboard.jsx`):
+  - CF Rating card replaced with Earned Points card.
+  - Heatmap date key changed from UTC `toISOString()` to local date string (`toLocalDateStr`) to fix date alignment.
+  - Share Portfolio button already worked (was already wired).
+
+- **Portfolio** (`frontend/src/pages/Portfolio.jsx`):
+  - Stats bar restructured: Total Solved, Max Streak, Current Streak, Global Rank, Platforms Connected.
+  - Added per-platform stat blocks (max/current rating, current/max streak).
+  - Added expandable Rating History chart per platform using Recharts LineChart.
+  - New `PlatformBlock` component with collapsible rating history.
+
+- **Leaderboard** (`frontend/src/pages/Leaderboard.jsx`):
+  - Friends filter tab removed.
+  - Podium and table show `score` instead of `totalSolved`.
+  - Table column headers adapt to platform filter (e.g., "CF Rating" → "Codeforces Rating").
+  - Table rows show `platformRating` when platform filter is active.
+
+- **Sidebar** (`frontend/src/components/layout/Sidebar.jsx`):
+  - Contest badge count is now dynamic — fetches upcoming contests count from `/contests/upcoming` API.
+  - Only shows when count > 0.
+
+- **Contests** (`frontend/src/pages/Contests.jsx`):
+  - "Manage settings" button now navigates to `/settings` via `useNavigate`.
+  - Email reminder service verified (nodemailer with SMTP config, falls back to console.log when unconfigured).
+
+- **Platforms** (`frontend/src/pages/Platforms.jsx`):
+  - Removed hardcoded "Pupil" rank label — now shows just the rating number.
+  - Rating display uses dynamic per-platform data from fixed backend.
+
+- **Settings** (`frontend/src/pages/Settings.jsx`):
+  - Profile Details tab now uses local `selectedBadges` state with batch Save button.
+  - Badge tags persist via `PUT /user/profile` with `badges` array.
+
+### Documentation
+
+- Updated `docs/tasks.md` — Phase 18 content refined with precise user requirements, marked complete.
+- Updated `docs/srs.md` — FR-04.5, FR-06.4, FR-07.7, dashboard/leaderboard/portfolio UI specs updated to match new requirements. UserStats schema extended with per-platform ratings and earnedPoints.
+- Updated `docs/status.md` — All 18 status entries updated from pending to fixed. Summary table updated.
+
+## 2026-07-28 — Logo swap for light mode
+
+- Added `frontend/resources/logos/logo-day.png` — light-themed CodeFolio logo
+- Updated `frontend/src/components/Logo.jsx`:
+  - Imports `useTheme` from ThemeContext
+  - Shows `logo-day.png` when `theme === "light"`, shows `CodefolioLogo.png` otherwise
+  - Applies to all pages using the shared Logo component (Sidebar, Landing, Login, Portfolio, Pricing, Blog)
+- Added theme toggle button to `frontend/src/pages/Login.jsx`:
+  - Sun/Moon icon positioned to the right of the logo in the left panel
+  - Calls `toggleTheme()` from ThemeContext

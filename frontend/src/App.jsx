@@ -12,6 +12,8 @@ import LeaderboardPage from "./pages/Leaderboard";
 import ContestsPage from "./pages/Contests";
 import PlatformsPage from "./pages/Platforms";
 import SettingsPage from "./pages/Settings";
+import PricingPage from "./pages/Pricing";
+import BlogPage from "./pages/Blog";
 
 export default function App() {
   return (
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/portfolio/:codefolioId" element={<Portfolio />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/blog" element={<BlogPage />} />
       </Route>
       <Route
         element={
@@ -31,6 +35,7 @@ export default function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/portfolio/:codefolioId" element={<Portfolio />} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/contests" element={<ContestsPage />} />

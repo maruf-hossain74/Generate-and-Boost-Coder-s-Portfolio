@@ -8,7 +8,6 @@ const FILTERS = [
   { label: "LeetCode", value: "leetcode" },
   { label: "Codeforces", value: "codeforces" },
   { label: "CodeChef", value: "codechef" },
-  { label: "Friends", value: "friends" },
 ];
 
 function getPodium(data) {
@@ -171,45 +170,45 @@ export default function LeaderboardPage() {
                 <div className="text-sm font-semibold text-center truncate w-full">
                   {podium.second?.displayName || "—"}
                 </div>
-                <div className="text-xs text-silver font-mono tracking-tight mt-1">
-                  {podium.second?.totalSolved?.toLocaleString() || "0"} pts
+                  <div className="text-xs text-silver font-mono tracking-tight mt-1">
+                    {podium.second?.score?.toLocaleString() || "0"} pts
+                  </div>
                 </div>
-              </div>
 
-              <div className="bg-panel-bg border-2 border-gold rounded-2xl p-6 flex flex-col items-center w-48 sm:w-64 shadow-[0_0_20px_rgba(245,158,11,0.15)] pb-10 sm:pb-12 relative -top-4">
-                <Crown className="w-6 h-6 text-gold mb-2 absolute top-4" />
-                <div className="w-16 sm:w-20 h-16 sm:h-20 rounded-full border-2 border-gold bg-gray-700 flex items-center justify-center text-2xl font-bold mb-3 mt-6">
-                  {podium.first?.avatar ? (
-                    <img src={podium.first.avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                  ) : (
-                    (podium.first?.displayName || "?")[0]
-                  )}
+                <div className="bg-panel-bg border-2 border-gold rounded-2xl p-6 flex flex-col items-center w-48 sm:w-64 shadow-[0_0_20px_rgba(245,158,11,0.15)] pb-10 sm:pb-12 relative -top-4">
+                  <Crown className="w-6 h-6 text-gold mb-2 absolute top-4" />
+                  <div className="w-16 sm:w-20 h-16 sm:h-20 rounded-full border-2 border-gold bg-gray-700 flex items-center justify-center text-2xl font-bold mb-3 mt-6">
+                    {podium.first?.avatar ? (
+                      <img src={podium.first.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      (podium.first?.displayName || "?")[0]
+                    )}
+                  </div>
+                  <div className="text-3xl font-bold text-gold mb-1">#1</div>
+                  <div className="text-base font-bold text-center truncate w-full">
+                    {podium.first?.displayName || "—"}
+                  </div>
+                  <div className="text-sm text-gold font-mono tracking-tight font-semibold mt-1">
+                    {podium.first?.score?.toLocaleString() || "0"} pts
+                  </div>
                 </div>
-                <div className="text-3xl font-bold text-gold mb-1">#1</div>
-                <div className="text-base font-bold text-center truncate w-full">
-                  {podium.first?.displayName || "—"}
-                </div>
-                <div className="text-sm text-gold font-mono tracking-tight font-semibold mt-1">
-                  {podium.first?.totalSolved?.toLocaleString() || "0"} pts
-                </div>
-              </div>
 
-              <div className="bg-panel-bg border border-gray-800 rounded-2xl p-6 flex flex-col items-center w-44 sm:w-56 shadow-lg pb-6 sm:pb-8">
-                <div className="w-12 sm:w-14 h-12 sm:h-14 rounded-full border-2 border-bronze bg-gray-700 flex items-center justify-center text-base font-bold mb-3">
-                  {podium.third?.avatar ? (
-                    <img src={podium.third.avatar} alt="" className="w-full h-full rounded-full object-cover" />
-                  ) : (
-                    (podium.third?.displayName || "?")[0]
-                  )}
+                <div className="bg-panel-bg border border-gray-800 rounded-2xl p-6 flex flex-col items-center w-44 sm:w-56 shadow-lg pb-6 sm:pb-8">
+                  <div className="w-12 sm:w-14 h-12 sm:h-14 rounded-full border-2 border-bronze bg-gray-700 flex items-center justify-center text-base font-bold mb-3">
+                    {podium.third?.avatar ? (
+                      <img src={podium.third.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      (podium.third?.displayName || "?")[0]
+                    )}
+                  </div>
+                  <div className="text-2xl font-bold text-bronze mb-1">#3</div>
+                  <div className="text-sm font-semibold text-center truncate w-full">
+                    {podium.third?.displayName || "—"}
+                  </div>
+                  <div className="text-xs text-bronze font-mono tracking-tight mt-1">
+                    {podium.third?.score?.toLocaleString() || "0"} pts
+                  </div>
                 </div>
-                <div className="text-2xl font-bold text-bronze mb-1">#3</div>
-                <div className="text-sm font-semibold text-center truncate w-full">
-                  {podium.third?.displayName || "—"}
-                </div>
-                <div className="text-xs text-bronze font-mono tracking-tight mt-1">
-                  {podium.third?.totalSolved?.toLocaleString() || "0"} pts
-                </div>
-              </div>
             </div>
           )}
 
@@ -219,7 +218,7 @@ export default function LeaderboardPage() {
               <div className="col-span-2">Coder</div>
               <div className="text-center">Score</div>
               <div className="text-center">Solved</div>
-              <div className="text-center">CF Rating</div>
+              <div className="text-center">{filter ? `${FILTERS.find(f => f.value === filter)?.label || ''} Rating` : "CF Rating"}</div>
               <div className="text-center">Streak</div>
               <div className="text-center">Change</div>
             </div>
@@ -269,13 +268,13 @@ export default function LeaderboardPage() {
                         isCurrentUser ? "text-accent-cyan" : "text-body-text"
                       }`}
                     >
-                      {entry.totalSolved?.toLocaleString()}
+                      {entry.score?.toLocaleString() || entry.totalSolved?.toLocaleString()}
                     </div>
                     <div className="font-mono text-center text-sm text-text-muted hidden sm:block">
                       {entry.totalSolved?.toLocaleString()}
                     </div>
                     <div className="font-mono text-center text-sm text-text-muted hidden sm:block">
-                      {entry.cfRating || "—"}
+                      {filter ? (entry.platformRating || "—") : (entry.cfRating || "—")}
                     </div>
                     <div
                       className={`font-mono text-center text-sm hidden sm:block ${
@@ -286,13 +285,13 @@ export default function LeaderboardPage() {
                     </div>
                     <div className="flex items-center justify-center hidden sm:flex">
                       <span className="font-mono text-sm font-semibold">
-                        <ChangeIcon change={0} />
+                        <ChangeIcon change={entry.rankChange || 0} />
                       </span>
                     </div>
 
                     <div className="col-span-2 sm:hidden flex gap-4 mt-1 text-xs text-text-muted">
-                      <span>Score: {entry.totalSolved?.toLocaleString()}</span>
-                      <span>CF: {entry.cfRating || "—"}</span>
+                      <span>Score: {entry.score?.toLocaleString() || entry.totalSolved?.toLocaleString()}</span>
+                      <span>{filter ? "Rating" : "CF"}: {filter ? (entry.platformRating || "—") : (entry.cfRating || "—")}</span>
                       <span>Streak: {entry.streak ? `${entry.streak}d` : "—"}</span>
                     </div>
                   </div>

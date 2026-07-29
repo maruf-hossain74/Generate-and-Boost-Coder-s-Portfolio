@@ -188,7 +188,7 @@ export default function PlatformsPage() {
               <h3 className="text-sm font-bold mb-4">Contest Ratings</h3>
               <div className="text-accent-green font-bold text-3xl">
                 {data.rating > 0 ? (
-                  <>Pupil <span className="text-body-text">{data.rating}</span></>
+                  <><span className="text-body-text">{data.rating}</span></>
                 ) : (
                   <span className="text-text-muted text-lg">Not available</span>
                 )}

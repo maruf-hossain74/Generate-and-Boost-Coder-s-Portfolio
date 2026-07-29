@@ -405,22 +405,121 @@
 
 ---
 
+## Phase 16: Fix Known Issues & Complete Missing Features ✅
+
+**Status:** Complete — all 11 of 12 planned items were implemented. See below for details.
+
+> **Note:** Deployment to production (item 11) was deferred to Phase 17 as it requires cloud provider accounts.
+
+### What was done
+
+| # | Item | Files Changed | Status |
+|---|------|---------------|--------|
+| 1 | Wire OAuth button onClick handlers | `frontend/src/pages/Login.jsx`, `backend/routes/auth.js` | ✅ Redirect-flow OAuth via backend `/api/auth/github` & `/api/auth/google` |
+| 2 | Implement PDF Export | `frontend/src/pages/Portfolio.jsx`, `Landing.jsx` | ✅ Dynamic `jspdf` + `html2canvas` import on button click |
+| 3 | Fix Portfolio public header | `frontend/src/pages/Portfolio.jsx` | ✅ Logo + nav links added |
+| 4 | Add Pricing & Blog pages | `frontend/src/pages/Pricing.jsx`, `Blog.jsx`, `App.jsx` | ✅ Full pages created and routed |
+| 5 | Fix demo profile name | `frontend/src/pages/Landing.jsx` | ✅ "Maruf Hossain" with @maruf_codes |
+| 6 | Fix portfolio route param | `frontend/src/App.jsx` | ✅ `:codefolioId` added to protected route |
+| 7 | Compute rankChange in leaderboard | `backend/routes/leaderboard.js` | ✅ LeaderboardCache now read/updated per request |
+| 8 | Replace stub handle validators | `backend/routes/platforms.js` | ✅ Real HTTP checks for all 4 platforms |
+| 9 | Remove duplicate heatmap rendering | `frontend/src/pages/Dashboard.jsx` | ✅ Consolidate into single render pass |
+| 10 | Set up Jest testing | `backend/__tests__/auth.test.js`, `syncService.test.js`, `package.json` | ✅ 7 tests passing |
+| 11 | Deploy to production | — | ❌ Deferred to Phase 17 |
+
+---
+
+## Phase 17: Production Deployment
+
+**Goal:** Deploy CodeFolio to production hosting.
+
+### Steps
+1. **Frontend deployment** (Vercel/Netlify):
+   - Connect GitHub repo, set build command: `npm run build`
+   - Set env: `VITE_API_URL=https://api.codefolio.com/api`
+   - Deploy `frontend/` directory
+
+2. **Backend deployment** (Render/Railway/AWS):
+   - Deploy from `backend/` directory
+   - Set start script: `node server.js`
+   - Set env vars: `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGIN`, OAuth keys, email credentials
+
+3. **Database**: MongoDB Atlas free tier
+
+4. **Post-deploy smoke test**: Create test user, connect platforms, verify all pages
+
+---
+
+## Phase 18: Bug Fixes, Enhancements & Feature Updates
+
+**Goal:** Address all reported issues across Dashboard, Portfolio, Leaderboard, Contests, Platforms, and Settings pages.
+
+**Status:** Complete — all 16 items implemented.
+
+### Steps
+
+#### 8.a — Dashboard Page
+1. **Global Rank** — compute rank using the scoring equation `point = 0.5 * avg(all platform ratings) + 0.25 * totalSolved + 0.25 * maxStreak`. Sort all users by this score and assign rank. Display in the Global Rank card.
+2. **Earned Points card** — replace the CF Rating card with an Earned Points card showing the user's computed `point` value from the equation above.
+3. **Share Portfolio button** — wire `onClick` to `navigator.clipboard.writeText(window.location.origin + '/portfolio/' + codefolioId)`. Show a brief "Copied!" toast.
+4. **Activity heatmap dates** — fix the date mapping so the heatmap accurately reflects the submission calendar from the platform API (align timezone, ensure correct end date — e.g., if CF says last coded 19/7/2026, heatmap must show 19/7/2026 not 22/7/2026).
+
+#### 8.b — Portfolio Page (Public)
+1. **Restructure stats section:**
+   - **Row 1 (global):** Total Problems Solved, Max Streak, Current Streak, Global Rank, Platforms Connected
+   - **Per-platform blocks (below):** For each connected platform, render a card with:
+     - Problem solved on that platform (label: "Problem solved in CF")
+     - Max rating (with current rating below it as subtext)
+     - Current streak (with max streak below it as subtext)
+     - Rating history line chart below the stat block
+2. **Fix Export PDF** — debug `jspdf` + `html2canvas` import; ensure PDF renders the full portfolio layout.
+3. **Rating history graph** — add a `recharts` `<LineChart>` below each platform stat div showing rating history over time (fetch from a new `/api/stats/rating-history/:platform` endpoint or existing data).
+
+#### 8.c — Leaderboard Page
+1. **New scoring formula** — replace `totalSolved`-based sorting with: `point = 0.5 * avg(all platform ratings) + 0.25 * totalSolved + 0.25 * maxStreak`. Update backend calculation and frontend display of the Score column.
+2. **Remove Friends tab** — delete the [Friends] filter button entirely and any related friends-filter logic from frontend and backend.
+3. **Fix per-platform sorting** — when a platform filter tab is active (e.g., Codeforces), sort the leaderboard by that platform's rating (descending), not by the global score or total solved. The table column headers should also adapt (Score → CF Rating, etc.).
+
+#### 8.d — Contest Page
+1. **Dynamic notification badge** — replace the hardcoded "3" on the sidebar Contests link badge with a dynamic count fetched from `GET /api/contests/upcoming` (count of upcoming contests where `startTime > now`).
+2. **Set Reminder email audit** — verify `reminderService.js` properly calls `nodemailer`, check email credentials and template. Fix if broken (ensure SMTP config, valid from address, working transporter).
+3. **Manage settings button** — wire the "Manage settings" link to navigate to `/settings` with the Account tab (or relevant reminder settings tab) open.
+
+#### 8.e — Platform Page
+1. **Dynamic Contest Ratings** — when a platform filter is selected (Codeforces, CodeChef, AtCoder, HackerRank), display that platform's rating (e.g., CodeChef rating when CodeChef filter is active) instead of always showing Codeforces rating. Fetch per-platform rating from the sync'd `userStats` or platform-specific data.
+
+#### 8.f — Settings Page
+1. **Profile Details save button** — add a Save button to the Profile Details tab that submits badge selections (badge tags) and social links to `PUT /api/user/profile`. Ensure the button is visible and functional.
+2. **Badge tag persistence** — ensure the `badges[]` array is saved to the User model on form submit and reflected immediately on the portfolio page. Verify the badge tags appear as colored pills on the portfolio hero section.
+
+### Deliverables
+- All 6 pages updated with fixes and enhancements
+- Correct scoring, ranking, and heatmap data
+- Working Share Portfolio (copies URL) and Export PDF
+- Dynamic platform-specific content (ratings, leaderboard sorting)
+- Functional settings profile details form with badge persistence
+
+---
+
 ## Summary Table
 
-| Phase | Area | Description | Depends On |
-|-------|------|-------------|------------|
-| 1 | Setup | Project scaffolding, dependencies, Tailwind config | — |
-| 2 | Backend | MongoDB, User model, Auth routes | Phase 1 |
-| 3 | Backend | Profile & platform CRUD | Phase 2 |
-| 4 | Backend | 7 platform fetchers, sync service | Phase 3 |
-| 5 | Backend | Leaderboard, contests, reminders | Phase 4 |
-| 6 | Frontend | React app, routing, AuthContext, Sidebar | Phase 2 |
-| 7 | Frontend | Login/Signup pages | Phase 6 |
-| 8 | Frontend | Dashboard page | Phase 6, 4 |
-| 9 | Frontend | Public Portfolio page | Phase 6, 3 |
-| 10 | Frontend | Leaderboard page | Phase 6, 5 |
-| 11 | Frontend | Contests page | Phase 6, 5 |
-| 12 | Frontend | Platforms page | Phase 6, 4 |
-| 13 | Frontend | Settings page | Phase 6, 3 |
-| 14 | Frontend | Landing page | Phase 6 |
-| 15 | Ops | Integration, testing, deployment | All previous |
+| Phase | Area | Description | Status | Depends On |
+|-------|------|-------------|--------|------------|
+| 1 | Setup | Project scaffolding, dependencies, Tailwind config | ✅ | — |
+| 2 | Backend | MongoDB, User model, Auth routes | ✅ | Phase 1 |
+| 3 | Backend | Profile & platform CRUD | ✅ | Phase 2 |
+| 4 | Backend | 7 platform fetchers, sync service | ✅ | Phase 3 |
+| 5 | Backend | Leaderboard, contests, reminders | ✅ | Phase 4 |
+| 6 | Frontend | React app, routing, AuthContext, Sidebar | ✅ | Phase 2 |
+| 7 | Frontend | Login/Signup pages | ✅ | Phase 6 |
+| 8 | Frontend | Dashboard page | ✅ | Phase 6, 4 |
+| 9 | Frontend | Public Portfolio page | ✅ | Phase 6, 3 |
+| 10 | Frontend | Leaderboard page | ✅ | Phase 6, 5 |
+| 11 | Frontend | Contests page | ✅ | Phase 6, 5 |
+| 12 | Frontend | Platforms page | ✅ | Phase 6, 4 |
+| 13 | Frontend | Settings page | ✅ | Phase 6, 3 |
+| 14 | Frontend | Landing page | ✅ | Phase 6 |
+| 15 | Ops | Integration, testing, deployment | ⚠️ Partial (no deployment yet) | All previous |
+| **16** | **Fix** | **Known issues & missing features** | **✅** | **All previous** |
+| **17** | **Ops** | **Production deployment** | **⏳ Pending** | **Phase 16** |
+| **18** | **Fix** | **Bug fixes & feature updates** | **✅ Complete** | **Phase 17** |

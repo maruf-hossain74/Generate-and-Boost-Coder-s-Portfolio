@@ -9,8 +9,9 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Logo from "../Logo";
+import api from "../../api/axios";
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -24,6 +25,23 @@ const navItems = [
 export default function Sidebar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [contestCount, setContestCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchContestCount() {
+      try {
+        const res = await api.get("/contests/upcoming");
+        if (!cancelled) {
+          setContestCount((res.data.contests || []).length);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    fetchContestCount();
+    return () => { cancelled = true; };
+  }, []);
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -47,9 +65,9 @@ export default function Sidebar() {
           >
             <item.icon className="w-5 h-5 shrink-0" />
             <span>{item.label}</span>
-            {item.badge && (
+            {item.badge && contestCount > 0 && (
               <span className="ml-auto bg-accent-cyan text-body-text text-[10px] px-1.5 rounded-full font-bold">
-                3
+                {contestCount}
               </span>
             )}
           </NavLink>

@@ -33,19 +33,36 @@ router.get("/dashboard", auth, async (req, res) => {
       width: Math.round(((p.totalSolved || 0) / maxSolved) * 100),
     }));
 
+    const allRatings = stats ? [stats.currentCfRating, stats.currentLcRating || 0, stats.currentCcRating || 0, stats.currentHrRating || 0, stats.currentAtRating || 0, stats.currentGfgRating || 0].filter(r => r > 0) : [];
+    const avgRating = allRatings.length > 0 ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length : 0;
+    const earnedPoints = stats ? (stats.earnedPoints || Math.round((0.5 * avgRating + 0.25 * (stats.totalSolved || 0) + 0.25 * (stats.bestStreak || 0)) * 100) / 100) : 0;
+
+    let globalRank = stats?.globalRank || 0;
+    if (earnedPoints > 0) {
+      const higherCount = await UserStats.countDocuments({
+        $or: [
+          { earnedPoints: { $gt: earnedPoints } },
+          { earnedPoints: earnedPoints, totalSolved: { $gt: stats?.totalSolved || 0 } },
+        ],
+      });
+      globalRank = higherCount + 1;
+    }
+
     res.json({
       stats: stats
         ? {
             totalSolved: stats.totalSolved,
+            earnedPoints,
             cfRating: stats.currentCfRating,
             maxCfRating: stats.maxCfRating,
             dayStreak: stats.dayStreak,
             bestStreak: stats.bestStreak,
-            globalRank: stats.globalRank,
+            globalRank,
             platformsConnected: stats.platformsConnected,
           }
         : {
             totalSolved: 0,
+            earnedPoints: 0,
             cfRating: 0,
             maxCfRating: 0,
             dayStreak: 0,
@@ -139,15 +156,51 @@ router.get("/platform/:platform", auth, async (req, res) => {
 
     const userStats = await UserStats.findOne({ userId: req.user._id });
 
+    const platformRatingMap = {
+      leetcode: { current: "currentLcRating", max: "maxLcRating" },
+      codeforces: { current: "currentCfRating", max: "maxCfRating" },
+      codechef: { current: "currentCcRating", max: "maxCcRating" },
+      hackerrank: { current: "currentHrRating", max: "maxHrRating" },
+      atcoder: { current: "currentAtRating", max: "maxAtRating" },
+      geeksforgeeks: { current: "currentGfgRating", max: "maxGfgRating" },
+    };
+    const ratingFields = platformRatingMap[platform] || { current: "currentCfRating", max: "maxCfRating" };
+    const rating = userStats?.[ratingFields.current] || 0;
+    const maxRating = userStats?.[ratingFields.max] || 0;
+
     res.json({
       platform: conn.platform,
       handle: conn.handle,
       totalSolved: conn.totalSolved || 0,
       activeDays,
       topics: conn.topics || [],
-      rating: userStats?.currentCfRating || 0,
-      maxRating: userStats?.maxCfRating || 0,
+      rating,
+      maxRating,
       heatmap: heatmap.map((s) => ({ date: s._id, count: s.count })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/rating-history/:platform", auth, async (req, res) => {
+  try {
+    const { platform } = req.params;
+    const RatingHistory = require("../models/RatingHistory");
+
+    const history = await RatingHistory.find({
+      userId: req.user._id,
+      platform,
+    })
+      .sort({ date: 1 })
+      .lean();
+
+    res.json({
+      platform,
+      history: history.map((h) => ({
+        date: h.date,
+        rating: h.rating,
+      })),
     });
   } catch (err) {
     res.status(500).json({ error: "Server error" });

@@ -1,21 +1,45 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sun, Moon, LogOut } from "lucide-react";
+import { Sun, Moon, LogOut, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
+import api from "../../api/axios";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const [syncing, setSyncing] = useState(false);
 
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
 
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      await api.put("/platforms/sync");
+      window.location.reload();
+    } catch {
+      setSyncing(false);
+    }
+  };
+
   return (
     <header className="sticky top-0 z-20 bg-sidebar-bg border-b border-gray-800 px-4 lg:px-6 h-14 flex items-center justify-end gap-3">
       <div className="flex items-center gap-3 ml-auto">
+        {user && (
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="p-2 rounded-lg text-accent-cyan hover:bg-accent-cyan/10 transition-colors disabled:opacity-50"
+            title="Sync data from connected platforms"
+          >
+            <RefreshCw className={`w-5 h-5 ${syncing ? "animate-spin" : ""}`} />
+          </button>
+        )}
+
         <button
           onClick={toggleTheme}
           className="p-2 rounded-lg text-text-muted hover:text-body-text hover:bg-white/5 transition-colors"

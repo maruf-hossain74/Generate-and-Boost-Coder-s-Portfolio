@@ -4,6 +4,13 @@ import api from "../api/axios";
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+function toLocalDateStr(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function Heatmap({ data, year }) {
   const startDate = new Date(year, 0, 1);
   const startDay = startDate.getDay();
@@ -14,7 +21,6 @@ function Heatmap({ data, year }) {
   }
   const maxCount = Math.max(...data.map((s) => s.count), 1);
 
-  const cells = [];
   const totalDays = startDay + daysInYear;
   const weeks = Math.ceil(totalDays / 7);
   const monthPositions = [];
@@ -24,45 +30,30 @@ function Heatmap({ data, year }) {
     for (let d = 0; d < 7; d++) {
       const dayIndex = w * 7 + d;
       const date = new Date(year, 0, 1 + dayIndex - startDay);
-      const key = date.toISOString().split("T")[0];
-      const count = map[key] || 0;
       const month = date.getMonth();
-
       if (month !== lastMonth && date.getDate() <= 7) {
         monthPositions.push({ label: MONTH_LABELS[month], col: w });
         lastMonth = month;
       }
-
-      let level = 0;
-      if (count > 0) {
-        const ratio = count / maxCount;
-        if (ratio > 0.66) level = 4;
-        else if (ratio > 0.33) level = 3;
-        else if (ratio > 0.1) level = 2;
-        else level = 1;
-      }
-
-      const colors = [
-        "bg-gray-800",
-        "bg-green-900/60",
-        "bg-green-700",
-        "bg-green-500",
-        "bg-green-400",
-      ];
-
-      cells.push(
-        <div
-          key={key}
-          className={`w-3 h-3 rounded-sm ${colors[level]} tooltip-container relative`}
-          title={`${key}: ${count} submissions`}
-        >
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block bg-gray-900 text-body-text text-[10px] px-2 py-1 rounded whitespace-nowrap z-10">
-            {count} on {key}
-          </div>
-        </div>
-      );
     }
   }
+
+  const colors = [
+    "bg-gray-800",
+    "bg-green-900/60",
+    "bg-green-700",
+    "bg-green-500",
+    "bg-green-400",
+  ];
+
+  const getLevel = (count) => {
+    if (count <= 0) return 0;
+    const ratio = count / maxCount;
+    if (ratio > 0.66) return 4;
+    if (ratio > 0.33) return 3;
+    if (ratio > 0.1) return 2;
+    return 1;
+  };
 
   return (
     <div>
@@ -83,28 +74,11 @@ function Heatmap({ data, year }) {
             {Array.from({ length: 7 }, (_, d) => {
               const dayIndex = w * 7 + d;
               const date = new Date(year, 0, 1 + dayIndex - startDay);
-              const key = date.toISOString().split("T")[0];
+              const key = toLocalDateStr(date);
               const count = map[key] || 0;
-              let level = 0;
-              if (count > 0) {
-                const ratio = count / maxCount;
-                if (ratio > 0.66) level = 4;
-                else if (ratio > 0.33) level = 3;
-                else if (ratio > 0.1) level = 2;
-                else level = 1;
-              }
-              const colors = [
-                "bg-gray-800",
-                "bg-green-900/60",
-                "bg-green-700",
-                "bg-green-500",
-                "bg-green-400",
-              ];
+              const level = getLevel(count);
               return (
-                <div
-                  key={key}
-                  className="group relative"
-                >
+                <div key={key} className="group relative">
                   <div className={`w-3 h-3 rounded-sm ${colors[level]}`} />
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block bg-gray-900 text-body-text text-[10px] px-2 py-1 rounded whitespace-nowrap z-10 shadow-lg">
                     {count} submission{count !== 1 ? "s" : ""} on {key}
@@ -117,11 +91,9 @@ function Heatmap({ data, year }) {
       </div>
       <div className="flex items-center gap-1 mt-2 text-[10px] text-text-muted">
         <span>Less</span>
-        {["bg-gray-800", "bg-green-900/60", "bg-green-700", "bg-green-500", "bg-green-400"].map(
-          (c) => (
-            <div key={c} className={`w-3 h-3 rounded-sm ${c}`} />
-          )
-        )}
+        {colors.map((c) => (
+          <div key={c} className={`w-3 h-3 rounded-sm ${c}`} />
+        ))}
         <span>More</span>
       </div>
     </div>
@@ -189,10 +161,10 @@ export default function Dashboard() {
       badge: stats?.totalSolved ? "+23 this week" : "",
     },
     {
-      label: "CF RATING",
-      value: stats?.cfRating?.toLocaleString() || "—",
+      label: "EARNED POINTS",
+      value: stats?.earnedPoints?.toLocaleString() || "—",
       color: "text-accent-purple",
-      badge: stats?.cfRating ? `Rating • Max: ${stats.maxCfRating}` : "",
+      badge: stats?.earnedPoints ? `Score: ${stats.earnedPoints}` : "",
     },
     {
       label: "CURRENT STREAK",

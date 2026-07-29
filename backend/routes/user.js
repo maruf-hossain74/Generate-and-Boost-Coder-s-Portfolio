@@ -10,7 +10,7 @@ const router = express.Router();
 
 router.put("/profile", auth, async (req, res) => {
   try {
-    const { displayName, bio, codefolioId, avatar } = req.body;
+    const { displayName, bio, codefolioId, avatar, badges } = req.body;
 
     if (codefolioId) {
       const existing = await User.findOne({
@@ -27,6 +27,7 @@ router.put("/profile", auth, async (req, res) => {
     if (bio !== undefined) updates.bio = bio;
     if (codefolioId !== undefined) updates.codefolioId = codefolioId;
     if (avatar !== undefined) updates.avatar = avatar;
+    if (badges !== undefined) updates.badges = badges;
 
     const user = await User.findByIdAndUpdate(req.user._id, updates, {
       new: true,
@@ -125,11 +126,60 @@ router.get("/portfolio/:codefolioId", async (req, res) => {
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
 
+    const platformRatingMap = {
+      leetcode: { current: "currentLcRating", max: "maxLcRating" },
+      codeforces: { current: "currentCfRating", max: "maxCfRating" },
+      codechef: { current: "currentCcRating", max: "maxCcRating" },
+      hackerrank: { current: "currentHrRating", max: "maxHrRating" },
+      atcoder: { current: "currentAtRating", max: "maxAtRating" },
+      geeksforgeeks: { current: "currentGfgRating", max: "maxGfgRating" },
+    };
+
+    const platformsWithRatings = platforms.map((p) => {
+      const ratingFields = platformRatingMap[p.platform];
+      return {
+        platform: p.platform,
+        handle: p.handle,
+        profileUrl: p.profileUrl,
+        totalSolved: p.totalSolved || 0,
+        topics: p.topics || [],
+        rating: stats?.[ratingFields?.current] || 0,
+        maxRating: stats?.[ratingFields?.max] || 0,
+      };
+    });
+
     res.json({
       user: user.toPublicJSON(),
       stats: stats || {},
-      platforms,
+      platforms: platformsWithRatings,
       topicMastery,
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/portfolio/:codefolioId/rating-history/:platform", async (req, res) => {
+  try {
+    const user = await User.findOne({ codefolioId: req.params.codefolioId });
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const RatingHistory = require("../models/RatingHistory");
+    const history = await RatingHistory.find({
+      userId: user._id,
+      platform: req.params.platform,
+    })
+      .sort({ date: 1 })
+      .lean();
+
+    res.json({
+      platform: req.params.platform,
+      history: history.map((h) => ({
+        date: h.date,
+        rating: h.rating,
+      })),
     });
   } catch (err) {
     res.status(500).json({ error: "Server error" });

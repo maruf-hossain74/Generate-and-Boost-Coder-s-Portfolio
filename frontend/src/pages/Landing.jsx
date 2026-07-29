@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Zap, PlayCircle, Share2, Download, Layers, BarChart2, Bell, Star, Rocket } from "lucide-react";
 import Logo from "../components/Logo";
 import banner from "../../resources/images/Codeforlio-Banner.png"
@@ -7,6 +7,28 @@ import developerImage from "../../resources/images/maruf_hossain.png";
 import demoUserImage from "../../resources/images/saikat.png"
 
 export default function Landing() {
+  const navigate = useNavigate();
+
+  const handleShareDemo = () => {
+    const url = `${window.location.origin}/portfolio/demo`;
+    navigator.clipboard.writeText(url);
+  };
+
+  const handleExportDemoPDF = async () => {
+    try {
+      const { default: jsPDF } = await import("jspdf");
+      const html2canvas = (await import("html2canvas")).default;
+      const el = document.getElementById("demo-profile-card");
+      if (!el) return;
+      const canvas = await html2canvas(el, { backgroundColor: "#0a0f1a", scale: 2 });
+      const imgData = canvas.toDataURL("image/png");
+      const pdf = new jsPDF("p", "mm", "a4");
+      const w = pdf.internal.pageSize.getWidth();
+      pdf.addImage(imgData, "PNG", 0, 0, w, (canvas.height * w) / canvas.width);
+      pdf.save("demo-codefolio.pdf");
+    } catch { /* ignore */ }
+  };
+
   return (
     <div className="bg-primary-dark overflow-x-hidden">
       <nav className="fixed w-full top-0 z-50 bg-[rgba(21,27,44,0.7)] backdrop-blur-[10px] border-b border-white/10">
@@ -16,8 +38,8 @@ export default function Landing() {
             <div className="hidden md:flex space-x-8">
               <a href="#features" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Features</a>
               <Link to="/leaderboard" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Leaderboard</Link>
-              <a href="#" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Pricing</a>
-              <a href="#" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Blog</a>
+              <Link to="/pricing" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Pricing</Link>
+              <Link to="/blog" className="text-text-muted hover:text-accent-cyan px-3 py-2 text-sm font-medium transition-colors">Blog</Link>
             </div>
             <div className="hidden md:flex items-center space-x-4">
               <Link to="/login" className="text-text-muted hover:text-body-text text-sm font-medium">Sign In</Link>
@@ -87,7 +109,7 @@ export default function Landing() {
       <section id="demo" className="relative -mt-20 z-20 max-w-5xl mx-auto px-4">
         <h3 className="text-xl font-bold mb-4 ml-4">Demo Profile</h3>
 
-        <div className="bg-card-bg rounded-2xl shadow-2xl overflow-hidden border border-white/10 transform rotate-[-1deg] hover:rotate-0 transition-transform duration-500">
+        <div id="demo-profile-card" className="bg-card-bg rounded-2xl shadow-2xl overflow-hidden border border-white/10 transform rotate-[-1deg] hover:rotate-0 transition-transform duration-500">
           <div className="p-8 md:p-12">
             <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
               <div className="relative">
@@ -102,9 +124,9 @@ export default function Landing() {
               </div>
 
               <div className="text-center md:text-left flex-1">
-                <h2 className="text-3xl font-bold mb-2">Muhammad SaiKat</h2>
+                <h2 className="text-3xl font-bold mb-2">Maruf Hossain</h2>
                 <div className="text-text-muted text-sm mb-4 font-mono">
-                  @Saikat_codes &bull; Full Stack Developer &bull; Competitive Programmer &bull; Candidate Master @Codeforces 
+                  @maruf_codes &bull; Full Stack Developer &bull; Competitive Programmer &bull; Candidate Master @Codeforces 
                 </div>
 
                 <div className="flex flex-wrap justify-center md:justify-start gap-2 mb-6">
@@ -114,10 +136,10 @@ export default function Landing() {
                 </div>
 
                 <div className="flex gap-3 justify-center md:justify-start">
-                  <button className="bg-accent-cyan text-body-text px-4 py-2 rounded text-sm font-bold flex items-center gap-2">
+                  <button onClick={handleShareDemo} className="bg-accent-cyan text-body-text px-4 py-2 rounded text-sm font-bold flex items-center gap-2">
                     <Share2 className="w-4 h-4" /> Share Portfolio
                   </button>
-                  <button className="bg-white/5 hover:bg-white/10 border border-white/10 text-body-text px-4 py-2 rounded text-sm flex items-center gap-2 transition-colors">
+                  <button onClick={handleExportDemoPDF} className="bg-white/5 hover:bg-white/10 border border-white/10 text-body-text px-4 py-2 rounded text-sm flex items-center gap-2 transition-colors">
                     <Download className="w-4 h-4" /> Export PDF
                   </button>
                 </div>

@@ -211,22 +211,25 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 | FR-04.4 | The dashboard header shall show a personalized greeting (e.g., "Good morning, Maruf") |
 | FR-04.5 | The dashboard shall display **4 metric cards** in a row: |
 | | - Total Solved (cyan, with weekly delta) |
-| | - CF Rating (purple, with monthly delta) |
+| | - Earned Points (purple, computed as `0.5*avg(all platform ratings) + 0.25*totalSolved + 0.25*maxStreak`) — replaces the CF Rating card |
 | | - Current Streak (orange, with best streak) |
-| | - Global Rank (red, with percentile) |
-| FR-04.6 | The dashboard shall include an **Activity Heatmap** visualization |
+| | - Global Rank (red, with percentile, computed from the same score) |
+| FR-04.6 | The dashboard shall include an **Activity Heatmap** visualization. The heatmap must accurately reflect submission dates from platform APIs (correct timezone mapping, correct latest submission date) |
 | FR-04.7 | The dashboard shall include a **Platform Overview** section with progress bars per platform |
-| FR-04.8 | The dashboard shall have a "Share Portfolio" header button |
+| FR-04.8 | The dashboard shall have a "Share Portfolio" header button that copies the user's public portfolio URL to the clipboard |
 
 #### FR-05: Portfolio Page (Public Profile)
 | ID | Requirement |
 |----|-------------|
 | FR-05.1 | The portfolio page header shall show the CodeFolio logo and navigation (Portfolios, Sign In) |
 | FR-05.2 | The portfolio shall display a profile hero: avatar, name, handle, bio, and badge tags |
-| FR-05.3 | The portfolio shall display a **stats bar** with 5 metrics: Problems Solved, Max CF Rating, Day Streak, Global Rank, Platforms Connected |
+| FR-05.3 | The portfolio shall display a two-tier stats section: |
+| | - **Row 1 (global):** Total Problems Solved, Max Streak, Current Streak, Global Rank, Platforms Connected |
+| | - **Per-platform blocks:** For each connected platform, show Problem Solved, Max Rating + Current Rating, Current Streak + Max Streak, and a rating history line chart |
 | FR-05.4 | The portfolio shall display a **Topic Mastery** section with skill names and percentage progress bars |
 | FR-05.5 | The portfolio shall display an **Achievements & Badges** section with badge cards in a grid (e.g., "200+ Day Streak") |
 | FR-05.6 | The portfolio shall be publicly accessible without authentication |
+| FR-05.7 | The portfolio shall display a **rating history line chart** for each connected platform below its stat block |
 
 #### FR-06: Leaderboard
 | ID | Requirement |
@@ -234,11 +237,12 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 | FR-06.1 | The leaderboard shall display a **podium** showing the top 3 users (Gold #1, Silver #2, Bronze #3) |
 | FR-06.2 | The #1 rank shall have a crown icon and be visually elevated |
 | FR-06.3 | The system shall provide a **search input** to find coders by name |
-| FR-06.4 | The system shall provide **filter tabs**: Global, LeetCode, Codeforces, CodeChef, Friends |
-| FR-06.5 | The leaderboard shall display a **table** with columns: Rank, Coder (avatar + name), Score, Solved, CF Rating, Streak, Change |
+| FR-06.4 | The system shall provide **filter tabs**: Global, LeetCode, Codeforces, CodeChef |
+| FR-06.5 | The leaderboard shall display a **table** with columns: Rank, Coder (avatar + name), Score, Solved, CF Rating, Streak, Change. The Score column shall be computed as `0.5*avg(all platform ratings) + 0.25*totalSolved + 0.25*maxStreak` |
 | FR-06.6 | The current user's row shall be highlighted with a cyan border/background |
 | FR-06.7 | Rank change shall be color-coded: green for positive (+2), red for negative (-1), gray for no change (0) |
 | FR-06.8 | The header shall state "Updated every 15 minutes" |
+| FR-06.9 | When a platform-specific filter tab is selected, the leaderboard shall sort users by that platform's rating (descending), not by global score |
 
 #### FR-07: Contests Calendar & Reminders
 | ID | Requirement |
@@ -248,8 +252,8 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 | FR-07.3 | Each contest card shall have "Set Reminder" and "Register" buttons |
 | FR-07.4 | The system shall show an "Enable Reminders" toggle button in the header |
 | FR-07.5 | The system shall display an info bar when reminders are enabled, stating "Email + Push reminders are enabled. You'll be notified 1 hour before each contest" |
-| FR-07.6 | The info bar shall have a "Manage settings" link |
-| FR-07.7 | The header shall show a notification badge on the sidebar Contests link (e.g., "3") |
+| FR-07.6 | The info bar shall have a "Manage settings" link that navigates to the Settings page with the correct panel open |
+| FR-07.7 | The sidebar Contests link shall show a dynamic notification badge with the count of unseen/upcoming contests |
 
 #### FR-08: Platform-Specific Dashboard
 | ID | Requirement |
@@ -257,7 +261,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 | FR-08.1 | The platforms page shall have **filter buttons** to switch between connected platforms |
 | FR-08.2 | The page shall display metric cards: Total Questions (green), Total Active Days (green) |
 | FR-08.3 | The page shall display an **Activity Heatmap** visualization |
-| FR-08.4 | The page shall display **Contest Ratings** with current rank (e.g., "Pupil 1303") and max rating |
+| FR-08.4 | The page shall display **Contest Ratings** with current rank and max rating. The displayed rating shall correspond to the currently selected platform (not always Codeforces) |
 | FR-08.5 | The page shall display **Topic Wise Distribution** as horizontal bars |
 
 #### FR-09: Settings Page
@@ -267,7 +271,8 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 | FR-09.2 | The Account tab (default active) shall display an "Accounts" panel |
 | FR-09.3 | The Account panel shall show **Account Information**: CodeFolio ID (editable), Email |
 | FR-09.4 | The Account panel shall provide an **Update Password** section with fields: Original Password, New Password, Confirm Password |
-| FR-09.5 | The Account panel shall have action buttons: **Delete** (red) and **Save** (green) |
+| FR-09.5 | The Account panel shall have action buttons: **Delete** (red) and **Save** (green). The Profile Details tab shall include a Save button that persists badge selections and social links |
+| FR-09.6 | The system shall persist the user's selected badge tags (badges array) and display them on the portfolio page |
 
 #### FR-10: Landing Page (Public Homepage)
 | ID | Requirement |
@@ -442,10 +447,10 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │  CODEFOLOI   │                                              │
 │              │  Metric Cards (4 columns):                   │
 │  [Dashboard] │  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐       │
-│  My Portfolio│  │Total │ │CF    │ │Streak│ │Global│       │
-│  Leaderboard │  │Solved│ │Rating│ │147d  │ │Rank  │       │
-│  Contests [3]│  │1,847 │ │2,154 │ │Best: │ │#312  │       │
-│  Platforms   │  │+23/wk│ │+122/m│ │203   │ │Top   │       │
+│  My Portfolio│  │Total │ │Earned│ │Streak│ │Global│       │
+│  Leaderboard │  │Solved│ │Points│ │147d  │ │Rank  │       │
+│  Contests [N]│  │1,847 │ │3,412 │ │Best: │ │#312  │       │
+│  Platforms   │  │+23/wk│ │pts   │ │203   │ │Top   │       │
 │  Settings    │  └──────┘ └──────┘ └──────┘ └───0.6%┘       │
 │              │                                              │
 │              │  ┌───────────────────────┐ ┌──────────────┐ │
@@ -501,7 +506,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │  Leaderboard │  Header: "Global Leaderboard"                │
 │  (active)    │  "Updated every 15 minutes"  [Search...]     │
 │              │                                              │
-│              │  Filter: [Global] [LeetCode] [CF] [CC] [Fr] │
+│              │  Filter: [Global] [LeetCode] [Codeforces] [CodeChef] │
 │              │                                              │
 │              │  Podium:                                     │
 │              │    #2          👑 #1           #3             │
@@ -555,10 +560,24 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │           @maruf_codes • Full Stack Dev • CP                │
 │           [Competitive Programmer] [Open Source]            │
 ├─────────────────────────────────────────────────────────────┤
-│  Stats Bar (5 columns):                                     │
-│  3,172    1,409    228      #5,016    8                     │
-│  Problems  Max CF   Day     Global    Platforms             │
-│  Solved    Rating   Streak  Rank      Connected             │
+│  Global Stats Bar (5 columns):                              │
+│  3,172    228      147      #5,016    8                     │
+│  Total    Max      Current  Global    Platforms             │
+│  Solved   Steak    Streak   Rank      Connected             │
+├─────────────────────────────────────────────────────────────┤
+│  Per-Platform Blocks (one per connected platform):          │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Codeforces                                          │   │
+│  │  Problems Solved: 1,347                              │   │
+│  │  Max Rating: 1,409  (Current: 1,303)                │   │
+│  │  Current Streak: 147d  (Max: 203d)                  │   │
+│  │  ┌──────────────────────────────────────────┐       │   │
+│  │  │ Rating History Line Chart                │       │   │
+│  │  │ ╱╲    ╱╲    ╱╲                           │       │   │
+│  │  │╱  ╲  ╱  ╲  ╱  ╲                         │       │   │
+│  │  │    ╲╱    ╲╱    ╲                        │       │   │
+│  │  └──────────────────────────────────────────┘       │   │
+│  └─────────────────────────────────────────────────────┘   │
 ├────────────────────────────────┬────────────────────────────┤
 │  Topic Mastery                 │ Achievements & Badges      │
 │                                │                            │
@@ -608,7 +627,7 @@ All authenticated pages (Dashboard, Portfolio, Leaderboard, Contests, Platforms,
 │  ■ Dashboard     │  <-- active page highlighted
 │  ■ My Portfolio  │
 │  ■ Leaderboard   │
-│  ■ Contests [3]  │  Notification badge (cyan bg)
+│  ■ Contests [N]  │  Dynamic notification badge (cyan bg, count of upcoming contests)
 │  ■ Platforms     │
 │  ■ Settings      │
 │                  │
@@ -730,10 +749,21 @@ userStats {
   totalSolved:     Number (default: 0)
   maxCfRating:     Number (default: 0)
   currentCfRating: Number (default: 0)
+  maxLcRating:     Number (default: 0)
+  currentLcRating: Number (default: 0)
+  maxCcRating:     Number (default: 0)
+  currentCcRating: Number (default: 0)
+  maxHrRating:     Number (default: 0)
+  currentHrRating: Number (default: 0)
+  maxAtRating:     Number (default: 0)
+  currentAtRating: Number (default: 0)
   dayStreak:       Number (default: 0)
   bestStreak:      Number (default: 0)
+  earnedPoints:    Number (default: 0) // Computed: 0.5*avg(all ratings) + 0.25*totalSolved + 0.25*maxStreak
   globalRank:      Number (default: 0)
   platformsConnected: Number (default: 0)
+  platformRatings: Map<String, Number>  // { "codeforces": 1409, "leetcode": 2100, ... }
+  platformRatingsHistory: Map<String, [{ date: Date, rating: Number }]>  // per-platform rating over time
   lastUpdated:     Date
 }
 ```

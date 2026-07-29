@@ -55,6 +55,7 @@ export default function SettingsPage() {
   const [platforms, setPlatforms] = useState([]);
   const [platformHandles, setPlatformHandles] = useState({});
   const [showDelete, setShowDelete] = useState(false);
+  const [selectedBadges, setSelectedBadges] = useState([]);
 
   useEffect(() => {
     if (!user) return;
@@ -64,6 +65,7 @@ export default function SettingsPage() {
       avatar: user.avatar || "",
     });
     setCodefolioId(user.codefolioId || "");
+    setSelectedBadges(user.badges || []);
   }, [user]);
 
   useEffect(() => {
@@ -259,21 +261,14 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap gap-2">
                   {["Competitive Programmer", "Open Source", "Full Stack", "AI/ML", "DevOps", "Cyber Security"].map(
                     (b) => {
-                      const active = (user?.badges || []).includes(b);
+                      const active = selectedBadges.includes(b);
                       return (
                         <button
                           key={b}
-                          onClick={async () => {
-                            const current = user?.badges || [];
-                            const next = active
-                              ? current.filter((x) => x !== b)
-                              : [...current, b];
-                            try {
-                              await api.put("/user/profile", { badges: next });
-                              showMsg("Badges updated");
-                            } catch {
-                              showMsg("Failed to update badges", "error");
-                            }
+                          onClick={() => {
+                            setSelectedBadges(prev =>
+                              active ? prev.filter(x => x !== b) : [...prev, b]
+                            );
                           }}
                           className={`px-3 py-1 rounded-full text-xs border transition-colors ${
                             active
@@ -288,6 +283,19 @@ export default function SettingsPage() {
                   )}
                 </div>
               </div>
+              <button
+                onClick={async () => {
+                  try {
+                    await api.put("/user/profile", { badges: selectedBadges });
+                    showMsg("Badges saved");
+                  } catch {
+                    showMsg("Failed to save badges", "error");
+                  }
+                }}
+                className="bg-accent-cyan text-body-text font-bold px-6 py-2 rounded text-sm hover:bg-cyan-400 transition"
+              >
+                Save
+              </button>
             </div>
           </>
         )}

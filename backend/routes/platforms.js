@@ -21,10 +21,34 @@ const PLATFORM_CHECK = {
     );
     return res.data?.status === "OK";
   },
-  hackerrank: async () => true,
-  codechef: async () => true,
-  atcoder: async () => true,
-  geeksforgeeks: async () => true,
+  hackerrank: async (handle) => {
+    const res = await axios.get(`https://www.hackerrank.com/rest/hackers/${handle}/recent_challenges`, {
+      timeout: 8000,
+      validateStatus: () => true,
+    });
+    return res.status === 200;
+  },
+  codechef: async (handle) => {
+    const res = await axios.get(`https://www.codechef.com/users/${handle}`, {
+      timeout: 10000,
+      validateStatus: () => true,
+    });
+    return res.status === 200 && !res.data.includes("The page you are looking for");
+  },
+  atcoder: async (handle) => {
+    const res = await axios.get(`https://atcoder.jp/users/${handle}`, {
+      timeout: 10000,
+      validateStatus: () => true,
+    });
+    return res.status === 200;
+  },
+  geeksforgeeks: async (handle) => {
+    const res = await axios.get(`https://www.geeksforgeeks.org/user/${handle}/`, {
+      timeout: 10000,
+      validateStatus: () => true,
+    });
+    return res.status === 200;
+  },
   github: async (handle) => {
     const res = await axios.get(`https://api.github.com/users/${handle}`);
     return res.status === 200;

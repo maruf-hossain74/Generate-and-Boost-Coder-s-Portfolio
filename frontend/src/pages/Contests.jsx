@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Bell, BellOff, ExternalLink, Mail, Settings } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
 
@@ -57,6 +58,7 @@ function Countdown({ startTime }) {
 }
 
 export default function ContestsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [contests, setContests] = useState([]);
   const [reminders, setReminders] = useState(new Set());
@@ -174,7 +176,10 @@ export default function ContestsPage() {
               </span>
             </span>
           </div>
-          <button className="text-xs text-accent-cyan font-semibold hover:underline flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => navigate("/settings")}
+            className="text-xs text-accent-cyan font-semibold hover:underline flex items-center gap-1 shrink-0"
+          >
             <Settings className="w-3 h-3" /> Manage settings
           </button>
         </div>
