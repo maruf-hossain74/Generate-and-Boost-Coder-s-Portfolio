@@ -1,8 +1,7 @@
 const express = require("express");
 const axios = require("axios");
-const PlatformConnection = require("../models/PlatformConnection");
-const UserStats = require("../models/UserStats");
-const auth = require("../middleware/auth");
+const prisma = require("../prisma/client");
+const { clerkAuth } = require("../middleware/clerkAuth");
 const { syncUser } = require("../services/syncService");
 
 const router = express.Router();
@@ -66,16 +65,19 @@ const PLATFORM_URLS = {
   github: (handle) => `https://github.com/${handle}`,
 };
 
-router.get("/", auth, async (req, res) => {
+router.get("/", clerkAuth, async (req, res) => {
   try {
-    const platforms = await PlatformConnection.find({ userId: req.user._id });
+    const platforms = await prisma.platformConnection.findMany({
+      where: { userId: req.user.id },
+    });
     res.json({ platforms });
   } catch (err) {
+    console.error("Platforms fetch error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.post("/connect", auth, async (req, res) => {
+router.post("/connect", clerkAuth, async (req, res) => {
   try {
     const { platform, handle } = req.body;
 
@@ -114,46 +116,62 @@ router.post("/connect", auth, async (req, res) => {
 
     const profileUrl = PLATFORM_URLS[platform](handle);
 
-    const connection = await PlatformConnection.findOneAndUpdate(
-      { userId: req.user._id, platform },
-      { handle, profileUrl, isConnected: true, lastSyncedAt: new Date() },
-      { upsert: true, new: true }
-    );
-
-    const count = await PlatformConnection.countDocuments({
-      userId: req.user._id,
-      isConnected: true,
+    const connection = await prisma.platformConnection.upsert({
+      where: {
+        userId_platform: {
+          userId: req.user.id,
+          platform,
+        },
+      },
+      update: {
+        handle,
+        profileUrl,
+        isConnected: true,
+        lastSyncedAt: new Date(),
+      },
+      create: {
+        userId: req.user.id,
+        platform,
+        handle,
+        profileUrl,
+        isConnected: true,
+        lastSyncedAt: new Date(),
+      },
     });
-    await UserStats.findOneAndUpdate(
-      { userId: req.user._id },
-      { platformsConnected: count }
-    );
+
+    const count = await prisma.platformConnection.count({
+      where: { userId: req.user.id, isConnected: true },
+    });
+    await prisma.userStats.upsert({
+      where: { userId: req.user.id },
+      update: { platformsConnected: count },
+      create: { userId: req.user.id, platformsConnected: count },
+    });
 
     res.json({ platform: connection });
   } catch (err) {
-    if (err.code === 11000) {
+    if (err.code === "P2002") {
       return res.status(409).json({ error: "Platform already connected" });
     }
+    console.error("Platform connect error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.put("/sync", auth, async (req, res) => {
+router.put("/sync", clerkAuth, async (req, res) => {
   try {
-    const platforms = await PlatformConnection.find({
-      userId: req.user._id,
-      isConnected: true,
+    const platforms = await prisma.platformConnection.findMany({
+      where: { userId: req.user.id, isConnected: true },
     });
 
     if (platforms.length === 0) {
       return res.json({ message: "No platforms connected", platformsSynced: 0 });
     }
 
-    await syncUser(req.user._id);
+    await syncUser(req.user.id);
 
-    const updated = await PlatformConnection.find({
-      userId: req.user._id,
-      isConnected: true,
+    const updated = await prisma.platformConnection.findMany({
+      where: { userId: req.user.id, isConnected: true },
     });
 
     res.json({
@@ -161,39 +179,49 @@ router.put("/sync", auth, async (req, res) => {
       platformsSynced: updated.length,
     });
   } catch (err) {
+    console.error("Sync error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.delete("/:platform", auth, async (req, res) => {
+router.delete("/:platform", clerkAuth, async (req, res) => {
   try {
     const { platform } = req.params;
 
-    const connection = await PlatformConnection.findOne({
-      userId: req.user._id,
-      platform,
+    const connection = await prisma.platformConnection.findUnique({
+      where: {
+        userId_platform: {
+          userId: req.user.id,
+          platform,
+        },
+      },
     });
     if (!connection) {
       return res.status(404).json({ error: "Platform not connected" });
     }
 
-    connection.isConnected = false;
-    connection.handle = "";
-    connection.profileUrl = "";
-    connection.lastSyncedAt = null;
-    await connection.save();
-
-    const count = await PlatformConnection.countDocuments({
-      userId: req.user._id,
-      isConnected: true,
+    await prisma.platformConnection.update({
+      where: { id: connection.id },
+      data: {
+        isConnected: false,
+        handle: "",
+        profileUrl: "",
+        lastSyncedAt: null,
+      },
     });
-    await UserStats.findOneAndUpdate(
-      { userId: req.user._id },
-      { platformsConnected: count }
-    );
+
+    const count = await prisma.platformConnection.count({
+      where: { userId: req.user.id, isConnected: true },
+    });
+    await prisma.userStats.upsert({
+      where: { userId: req.user.id },
+      update: { platformsConnected: count },
+      create: { userId: req.user.id, platformsConnected: count },
+    });
 
     res.json({ message: `Disconnected from ${platform}` });
   } catch (err) {
+    console.error("Platform disconnect error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

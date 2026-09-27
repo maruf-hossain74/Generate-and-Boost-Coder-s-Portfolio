@@ -56,13 +56,18 @@ async function fetch(handle) {
         check.setDate(check.getDate() - 1);
       }
 
-      let run = 0;
-      for (const d of sortedDates.reverse()) {
-        if (dayCount[d] > 0) {
+      bestStreak = sortedDates.length > 0 ? 1 : 0;
+      let run = 1;
+      for (let i = 1; i < sortedDates.length; i++) {
+        const prev = new Date(sortedDates[i - 1]);
+        const curr = new Date(sortedDates[i]);
+        const diffMs = Math.abs(curr - prev);
+        const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+        if (diffDays === 1) {
           run++;
           bestStreak = Math.max(bestStreak, run);
         } else {
-          run = 0;
+          run = 1;
         }
       }
     }

@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  clerkId       String   @unique @map("clerk_id")
+  email         String   @unique
+  codefolioId   String?  @unique @map("codefolio_id")
+  displayName   String?  @default("") @map("display_name")
+  avatar        String?  @default("")
+  bio           String?  @default("")
+  badges        String[] @default([])
+  role          String   @default("user")
+  provider      String   @default("clerk")
+  providerId    String?  @default("") @map("provider_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  platformConnections PlatformConnection[]
+  userStats         UserStats?
+  dailySubmissions  DailySubmission[]
+  contestReminders  ContestReminder[]
+  leaderboardCache  LeaderboardCache?
+  ratingHistory     RatingHistory[]
+
+  @@map("users")
+}
+
+model PlatformConnection {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform      String
+  handle        String
+  profileUrl    String?  @map("profile_url")
+  isConnected   Boolean  @default(false) @map("is_connected")
+  totalSolved   Int      @default(0) @map("total_solved")
+  rating        Int      @default(0)
+  maxRating     Int      @default(0) @map("max_rating")
+  dayStreak     Int      @default(0) @map("day_streak")
+  bestStreak    Int      @default(0) @map("best_streak")
+  topics        String[] @default([])
+  lastSyncedAt  DateTime? @map("last_synced_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, platform])
+  @@map("platform_connections")
+}
+
+model UserStats {
+  id                  String   @id @default(cuid())
+  userId              String   @unique @map("user_id")
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalSolved         Int      @default(0) @map("total_solved")
+  maxCfRating         Int      @default(0) @map("max_cf_rating")
+  currentCfRating     Int      @default(0) @map("current_cf_rating")
+  maxLcRating         Int      @default(0) @map("max_lc_rating")
+  currentLcRating     Int      @default(0) @map("current_lc_rating")
+  maxCcRating         Int      @default(0) @map("max_cc_rating")
+  currentCcRating     Int      @default(0) @map("current_cc_rating")
+  maxHrRating         Int      @default(0) @map("max_hr_rating")
+  currentHrRating     Int      @default(0) @map("current_hr_rating")
+  maxAtRating         Int      @default(0) @map("max_at_rating")
+  currentAtRating     Int      @default(0) @map("current_at_rating")
+  maxGfgRating        Int      @default(0) @map("max_gfg_rating")
+  currentGfgRating    Int      @default(0) @map("current_gfg_rating")
+  dayStreak           Int      @default(0) @map("day_streak")
+  bestStreak          Int      @default(0) @map("best_streak")
+  earnedPoints        Float    @default(0) @map("earned_points")
+  globalRank          Int      @default(0) @map("global_rank")
+  platformsConnected  Int      @default(0) @map("platforms_connected")
+  platformRatings     Json     @default("{}") @map("platform_ratings")
+  platformRatingsHistory Json   @default("{}") @map("platform_ratings_history")
+  lastUpdated         DateTime @default(now()) @map("last_updated")
+
+  @@map("user_stats")
+}
+
+model DailySubmission {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  count     Int      @default(0)
+  platform  String
+
+  @@unique([userId, date, platform])
+  @@index([userId, date])
+  @@map("daily_submissions")
+}
+
+model Contest {
+  id          String   @id @default(cuid())
+  platform    String
+  name        String
+  description String?
+  url         String
+  startTime   DateTime @map("start_time")
+  duration    Int
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  reminders ContestReminder[]
+
+  @@index([startTime, platform])
+  @@map("contests")
+}
+
+model ContestReminder {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contestId     String   @map("contest_id")
+  contest       Contest  @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  reminderTime  DateTime @map("reminder_time")
+  isSent        Boolean  @default(false) @map("is_sent")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, contestId])
+  @@map("contest_reminders")
+}
+
+model LeaderboardCache {
+  id            String   @id @default(cuid())
+  userId        String   @unique @map("user_id")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalScore    Float    @default(0) @map("total_score")
+  totalSolved   Int      @default(0) @map("total_solved")
+  cfRating      Int      @default(0) @map("cf_rating")
+  streak        Int      @default(0)
+  rank          Int      @default(0)
+  lastUpdated   DateTime @default(now()) @map("last_updated")
+
+  @@map("leaderboard_cache")
+}
+
+model RatingHistory {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform  String
+  date      DateTime
+  rating    Int
+
+  @@unique([userId, platform, date])
+  @@index([userId, platform, date])
+  @@map("rating_history")
+}

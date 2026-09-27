@@ -1,4 +1,5 @@
 const axios = require("axios");
+const RatingHistory = require("../../models/RatingHistory");
 
 const LEETCODE_API = "https://leetcode.com/graphql";
 
@@ -33,15 +34,31 @@ query($username:String!) {
 }
 `;
 
-async function fetch(handle) {
+const RATING_HISTORY_QUERY = `
+query($username:String!) {
+  userContestRankingHistory(username:$username) {
+    attended
+    rating
+    contest {
+      startTime
+    }
+  }
+}
+`;
+
+async function fetch(handle, userId) {
   try {
-    const [profileRes, calendarRes] = await Promise.all([
+    const [profileRes, calendarRes, historyRes] = await Promise.all([
       axios.post(LEETCODE_API, {
         query: USER_PROFILE_QUERY,
         variables: { username: handle },
       }),
       axios.post(LEETCODE_API, {
         query: SUBMISSION_CALENDAR_QUERY,
+        variables: { username: handle },
+      }),
+      axios.post(LEETCODE_API, {
+        query: RATING_HISTORY_QUERY,
         variables: { username: handle },
       }),
     ]);
@@ -77,6 +94,25 @@ async function fetch(handle) {
     } catch {
       /* ignore calendar parse errors */
     }
+
+    // Save contest rating history
+    try {
+      const rankingHistory = historyRes.data?.data?.userContestRankingHistory || [];
+      if (rankingHistory.length > 0 && userId) {
+        const historyOps = rankingHistory
+          .filter((entry) => entry.attended && entry.rating > 0)
+          .map((entry) => ({
+            updateOne: {
+              filter: { userId, platform: "leetcode", date: new Date(entry.contest.startTime * 1000) },
+              update: { $set: { rating: Math.round(entry.rating) } },
+              upsert: true,
+            },
+          }));
+        if (historyOps.length > 0) {
+          await RatingHistory.bulkWrite(historyOps, { ordered: false });
+        }
+      }
+    } catch { /* ignore history errors */ }
 
     return {
       totalSolved,

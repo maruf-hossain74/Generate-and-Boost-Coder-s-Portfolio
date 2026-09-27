@@ -1,64 +1,50 @@
-const nodemailer = require("nodemailer");
-const ContestReminder = require("../models/ContestReminder");
-const Contest = require("../models/Contest");
-const User = require("../models/User");
+const { Resend } = require("resend");
+const prisma = require("../prisma/client");
 
-let transporter = null;
-
-function getTransporter() {
-  if (transporter) return transporter;
-
-  if (process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    transporter = nodemailer.createTransport({
-      host: process.env.EMAIL_HOST,
-      port: parseInt(process.env.EMAIL_PORT) || 587,
-      secure: false,
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
-  }
-
-  return transporter;
-}
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const EMAIL_FROM = process.env.EMAIL_FROM || "noreply@codefolio.dev";
 
 async function processReminders() {
   try {
     const now = new Date();
-    const pending = await ContestReminder.find({
-      isSent: false,
-      reminderTime: { $lte: now },
+    const pending = await prisma.contestReminder.findMany({
+      where: {
+        isSent: false,
+        reminderTime: { lte: now },
+      },
+      include: {
+        contest: true,
+        user: true,
+      },
     });
 
     if (pending.length === 0) return;
 
-    const transport = getTransporter();
-
     for (const reminder of pending) {
       try {
-        const [contest, user] = await Promise.all([
-          Contest.findById(reminder.contestId),
-          User.findById(reminder.userId),
-        ]);
+        const { contest, user } = reminder;
 
         if (!contest || !user) {
-          reminder.isSent = true;
-          await reminder.save();
+          await prisma.contestReminder.update({
+            where: { id: reminder.id },
+            data: { isSent: true },
+          });
           continue;
         }
 
-        if (transport) {
-          await transport.sendMail({
-            from: `"CodeFolio" <${process.env.EMAIL_USER}>`,
+        if (resend) {
+          await resend.emails.send({
+            from: `CodeFolio <${EMAIL_FROM}>`,
             to: user.email,
             subject: `Reminder: ${contest.name} starts soon!`,
-            html: `<h2>Contest Reminder</h2>
-<p>Hi ${user.displayName || user.email},</p>
-<p><strong>${contest.name}</strong> is starting soon!</p>
-<p><strong>Platform:</strong> ${contest.platform}</p>
-<p><strong>Start Time:</strong> ${contest.startTime.toLocaleString()}</p>
-<p><a href="${contest.url}">Join Contest</a></p>`,
+            html: `
+              <h2>Contest Reminder</h2>
+              <p>Hi ${user.displayName || user.email},</p>
+              <p><strong>${contest.name}</strong> is starting soon!</p>
+              <p><strong>Platform:</strong> ${contest.platform}</p>
+              <p><strong>Start Time:</strong> ${new Date(contest.startTime).toLocaleString()}</p>
+              <p><a href="${contest.url}">Join Contest</a></p>
+            `,
           });
         } else {
           console.log(
@@ -66,14 +52,16 @@ async function processReminders() {
           );
         }
 
-        reminder.isSent = true;
-        await reminder.save();
-      } catch {
-        /* skip failed reminder */
+        await prisma.contestReminder.update({
+          where: { id: reminder.id },
+          data: { isSent: true },
+        });
+      } catch (err) {
+        console.error(`Failed to send reminder ${reminder.id}:`, err);
       }
     }
-  } catch {
-    /* silenty fail */
+  } catch (err) {
+    console.error("Process reminders error:", err);
   }
 }
 

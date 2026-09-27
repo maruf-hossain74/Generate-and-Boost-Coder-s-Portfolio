@@ -1,26 +1,22 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sun, Moon, LogOut, RefreshCw } from "lucide-react";
+import { Sun, Moon, RefreshCw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import api from "../../api/axios";
+import { UserButton } from "@clerk/clerk-react";
 
 export default function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [syncing, setSyncing] = useState(false);
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
 
   const handleSync = async () => {
     setSyncing(true);
     try {
       await api.put("/platforms/sync");
-      window.location.reload();
+      await refreshUser();
     } catch {
       setSyncing(false);
     }
@@ -49,36 +45,15 @@ export default function Navbar() {
         </button>
 
         {user && (
-          <>
-            <button
-              onClick={() => navigate("/dashboard")}
-              className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/5 transition-colors"
-            >
-              <div className="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center text-xs font-bold text-body-text shrink-0 overflow-hidden">
-                {user.avatar ? (
-                  <img src={user.avatar} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  user.displayName?.charAt(0)?.toUpperCase() || "U"
-                )}
-              </div>
-              <div className="min-w-0 hidden sm:block text-left">
-                <p className="text-sm font-bold leading-tight truncate max-w-[120px]">
-                  {user.displayName || "User"}
-                </p>
-                <p className="text-[11px] text-accent-cyan truncate max-w-[120px]">
-                  @{user.codefolioId || user.email?.split("@")[0]}
-                </p>
-              </div>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="p-2 rounded-lg text-red-400 hover:bg-red-400/10 transition-colors"
-              title="Log Out"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
-          </>
+          <UserButton
+            appearance={{
+              elements: {
+                avatarBox: "w-8 h-8",
+                userButtonPopover: "bg-panel-bg border border-gray-800",
+              },
+            }}
+            afterSignOutUrl="/"
+          />
         )}
       </div>
     </header>

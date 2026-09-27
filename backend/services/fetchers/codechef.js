@@ -1,4 +1,5 @@
 const axios = require("axios");
+const RatingHistory = require("../../models/RatingHistory");
 
 function log(...args) {
   console.log("[CodeChef]", ...args);
@@ -8,7 +9,7 @@ function warn(...args) {
   console.warn("[CodeChef]", ...args);
 }
 
-async function fetch(handle) {
+async function fetch(handle, userId) {
   log(`Fetching profile for "${handle}"...`);
 
   try {
@@ -89,12 +90,47 @@ async function fetch(handle) {
       log(`Global rank found: ${result.globalRank}`);
     }
 
+    // Rating history from all_rating variable
+    try {
+      const allRating = extractAllRating(html);
+      if (allRating && allRating.length > 0 && userId) {
+        const historyOps = allRating.map((entry) => ({
+          updateOne: {
+            filter: { userId, platform: "codechef", date: new Date(entry.date) },
+            update: { $set: { rating: entry.rating } },
+            upsert: true,
+          },
+        }));
+        if (historyOps.length > 0) {
+          await RatingHistory.bulkWrite(historyOps, { ordered: false });
+          log(`Saved ${historyOps.length} rating history entries`);
+        }
+      }
+    } catch { /* ignore history errors */ }
+
     log(`Fetch complete for "${handle}"`);
     return result;
   } catch (err) {
     warn(`Fetch failed for "${handle}": ${err.message || err}`);
     return null;
   }
+}
+
+function extractAllRating(html) {
+  const startIdx = html.indexOf("var all_rating");
+  if (startIdx === -1) return null;
+  const bracketStart = html.indexOf("[", startIdx);
+  if (bracketStart === -1) return null;
+  let bracketEnd = html.indexOf("]", bracketStart) + 1;
+  if (bracketEnd === 0) return null;
+  let nextOpen = html.indexOf("[", bracketStart + 1);
+  while (nextOpen !== -1 && nextOpen < bracketEnd) {
+    bracketEnd = html.indexOf("]", bracketEnd) + 1;
+    if (bracketEnd === 0) break;
+    nextOpen = html.indexOf("[", nextOpen + 1);
+  }
+  const json = html.substring(bracketStart, bracketEnd);
+  return JSON.parse(json);
 }
 
 module.exports = { fetch };

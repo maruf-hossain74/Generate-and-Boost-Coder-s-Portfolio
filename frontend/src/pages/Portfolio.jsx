@@ -24,8 +24,9 @@ const BADGE_DEFS = [
   { key: "totalSolved", min: 1000, label: "1,000 Problems Solved", icon: "⭐" },
   { key: "totalSolved", min: 2000, label: "2,000 Problems Solved", icon: "⭐" },
   { key: "maxCfRating", min: 1200, label: "Pupil on Codeforces", icon: "📈" },
+  { key: "maxCfRating", min: 1400, label: "Specialist on Codeforces", icon: "📈" },
   { key: "maxCfRating", min: 1600, label: "Expert on Codeforces", icon: "📈" },
-  { key: "maxCfRating", min: 2000, label: "Candidate Master", icon: "📈" },
+  { key: "maxCfRating", min: 1900, label: "Candidate Master", icon: "📈" },
   { key: "globalRank", min: 10000, label: "Top 10K Globally", icon: "🌍" },
   { key: "globalRank", min: 5000, label: "Top 5K Globally", icon: "🌍" },
   { key: "globalRank", min: 1000, label: "Top 1K Globally", icon: "🌍" },
@@ -225,8 +226,8 @@ export default function Portfolio() {
                 key={p.platform}
                 platform={p}
                 platLabel={platLabel}
-                dayStreak={stats.dayStreak}
-                bestStreak={stats.bestStreak}
+                dayStreak={p.dayStreak}
+                bestStreak={p.bestStreak}
                 targetId={targetId}
               />
             );

@@ -1,28 +1,28 @@
 const express = require("express");
-const UserStats = require("../models/UserStats");
-const PlatformConnection = require("../models/PlatformConnection");
-const DailySubmissions = require("../models/DailySubmissions");
-const auth = require("../middleware/auth");
+const prisma = require("../prisma/client");
+const { clerkAuth } = require("../middleware/clerkAuth");
 
 const router = express.Router();
 
-router.get("/dashboard", auth, async (req, res) => {
-  try {
-    const stats = await UserStats.findOne({ userId: req.user._id });
-    const platforms = await PlatformConnection.find(
-      { userId: req.user._id, isConnected: true },
-      { platform: 1, handle: 1, totalSolved: 1, _id: 0 }
-    );
+const platformColors = {
+  leetcode: "bg-orange-400",
+  codeforces: "bg-accent-cyan",
+  hackerrank: "bg-green-500",
+  codechef: "bg-purple-500",
+  atcoder: "bg-red-500",
+  geeksforgeeks: "bg-green-400",
+  github: "bg-gray-400",
+};
 
-    const platformColors = {
-      leetcode: "bg-orange-400",
-      codeforces: "bg-accent-cyan",
-      hackerrank: "bg-green-500",
-      codechef: "bg-purple-500",
-      atcoder: "bg-red-500",
-      geeksforgeeks: "bg-green-400",
-      github: "bg-gray-400",
-    };
+router.get("/dashboard", clerkAuth, async (req, res) => {
+  try {
+    const [stats, platforms] = await Promise.all([
+      prisma.userStats.findUnique({ where: { userId: req.user.id } }),
+      prisma.platformConnection.findMany({
+        where: { userId: req.user.id, isConnected: true },
+        select: { platform: true, handle: true, totalSolved: true },
+      }),
+    ]);
 
     const maxSolved = Math.max(...platforms.map((p) => p.totalSolved || 0), 1);
     const platformData = platforms.map((p) => ({
@@ -33,17 +33,39 @@ router.get("/dashboard", auth, async (req, res) => {
       width: Math.round(((p.totalSolved || 0) / maxSolved) * 100),
     }));
 
-    const allRatings = stats ? [stats.currentCfRating, stats.currentLcRating || 0, stats.currentCcRating || 0, stats.currentHrRating || 0, stats.currentAtRating || 0, stats.currentGfgRating || 0].filter(r => r > 0) : [];
-    const avgRating = allRatings.length > 0 ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length : 0;
-    const earnedPoints = stats ? (stats.earnedPoints || Math.round((0.5 * avgRating + 0.25 * (stats.totalSolved || 0) + 0.25 * (stats.bestStreak || 0)) * 100) / 100) : 0;
+    const allRatings = stats
+      ? [
+          stats.currentCfRating,
+          stats.currentLcRating || 0,
+          stats.currentCcRating || 0,
+          stats.currentHrRating || 0,
+          stats.currentAtRating || 0,
+          stats.currentGfgRating || 0,
+        ].filter((r) => r > 0)
+      : [];
+    const avgRating =
+      allRatings.length > 0
+        ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
+        : 0;
+    const earnedPoints = stats
+      ? stats.earnedPoints ||
+        Math.round(
+          (0.5 * avgRating +
+            0.25 * (stats.totalSolved || 0) +
+            0.25 * (stats.bestStreak || 0)) *
+            100
+        ) / 100
+      : 0;
 
     let globalRank = stats?.globalRank || 0;
     if (earnedPoints > 0) {
-      const higherCount = await UserStats.countDocuments({
-        $or: [
-          { earnedPoints: { $gt: earnedPoints } },
-          { earnedPoints: earnedPoints, totalSolved: { $gt: stats?.totalSolved || 0 } },
-        ],
+      const higherCount = await prisma.userStats.count({
+        where: {
+          OR: [
+            { earnedPoints: { gt: earnedPoints } },
+            { earnedPoints: earnedPoints, totalSolved: { gt: stats?.totalSolved || 0 } },
+          ],
+        },
       });
       globalRank = higherCount + 1;
     }
@@ -73,57 +95,58 @@ router.get("/dashboard", auth, async (req, res) => {
       platforms: platformData,
     });
   } catch (err) {
+    console.error("Dashboard stats error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.get("/heatmap", auth, async (req, res) => {
+router.get("/heatmap", clerkAuth, async (req, res) => {
   try {
     const year = parseInt(req.query.year) || new Date().getFullYear();
     const platform = req.query.platform;
     const start = new Date(`${year}-01-01T00:00:00Z`);
     const end = new Date(`${year + 1}-01-01T00:00:00Z`);
 
-    const match = {
-      userId: req.user._id,
-      date: { $gte: start, $lt: end },
+    const where = {
+      userId: req.user.id,
+      date: { gte: start, lt: end },
     };
-    if (platform) match.platform = platform;
+    if (platform) where.platform = platform;
 
-    const submissions = await DailySubmissions.aggregate([
-      { $match: match },
-      {
-        $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$date" } },
-          count: { $sum: "$count" },
-        },
-      },
-      { $sort: { _id: 1 } },
-    ]);
+    const submissions = await prisma.dailySubmission.groupBy({
+      by: ["date"],
+      where,
+      _sum: { count: true },
+      orderBy: { date: "asc" },
+    });
 
     res.json({
       year,
       submissions: submissions.map((s) => ({
-        date: s._id,
-        count: s.count,
+        date: s.date.toISOString().split("T")[0],
+        count: s._sum.count || 0,
       })),
     });
   } catch (err) {
+    console.error("Heatmap error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.get("/platform/:platform", auth, async (req, res) => {
+router.get("/platform/:platform", clerkAuth, async (req, res) => {
   try {
     const { platform } = req.params;
 
-    const conn = await PlatformConnection.findOne({
-      userId: req.user._id,
-      platform,
-      isConnected: true,
+    const conn = await prisma.platformConnection.findUnique({
+      where: {
+        userId_platform: {
+          userId: req.user.id,
+          platform,
+        },
+      },
     });
 
-    if (!conn) {
+    if (!conn || !conn.isConnected) {
       return res.status(404).json({ error: "Platform not connected" });
     }
 
@@ -131,30 +154,28 @@ router.get("/platform/:platform", auth, async (req, res) => {
     const start = new Date(`${year}-01-01T00:00:00Z`);
     const end = new Date(`${year + 1}-01-01T00:00:00Z`);
 
-    const activeDays = await DailySubmissions.countDocuments({
-      userId: req.user._id,
-      platform,
-      count: { $gt: 0 },
+    const activeDays = await prisma.dailySubmission.count({
+      where: {
+        userId: req.user.id,
+        platform,
+        count: { gt: 0 },
+      },
     });
 
-    const heatmap = await DailySubmissions.aggregate([
-      {
-        $match: {
-          userId: req.user._id,
-          platform,
-          date: { $gte: start, $lt: end },
-        },
+    const heatmap = await prisma.dailySubmission.groupBy({
+      by: ["date"],
+      where: {
+        userId: req.user.id,
+        platform,
+        date: { gte: start, lt: end },
       },
-      {
-        $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$date" } },
-          count: { $sum: "$count" },
-        },
-      },
-      { $sort: { _id: 1 } },
-    ]);
+      _sum: { count: true },
+      orderBy: { date: "asc" },
+    });
 
-    const userStats = await UserStats.findOne({ userId: req.user._id });
+    const userStats = await prisma.userStats.findUnique({
+      where: { userId: req.user.id },
+    });
 
     const platformRatingMap = {
       leetcode: { current: "currentLcRating", max: "maxLcRating" },
@@ -164,7 +185,10 @@ router.get("/platform/:platform", auth, async (req, res) => {
       atcoder: { current: "currentAtRating", max: "maxAtRating" },
       geeksforgeeks: { current: "currentGfgRating", max: "maxGfgRating" },
     };
-    const ratingFields = platformRatingMap[platform] || { current: "currentCfRating", max: "maxCfRating" };
+    const ratingFields = platformRatingMap[platform] || {
+      current: "currentCfRating",
+      max: "maxCfRating",
+    };
     const rating = userStats?.[ratingFields.current] || 0;
     const maxRating = userStats?.[ratingFields.max] || 0;
 
@@ -176,24 +200,28 @@ router.get("/platform/:platform", auth, async (req, res) => {
       topics: conn.topics || [],
       rating,
       maxRating,
-      heatmap: heatmap.map((s) => ({ date: s._id, count: s.count })),
+      heatmap: heatmap.map((s) => ({
+        date: s.date.toISOString().split("T")[0],
+        count: s._sum.count || 0,
+      })),
     });
   } catch (err) {
+    console.error("Platform stats error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-router.get("/rating-history/:platform", auth, async (req, res) => {
+router.get("/rating-history/:platform", clerkAuth, async (req, res) => {
   try {
     const { platform } = req.params;
-    const RatingHistory = require("../models/RatingHistory");
 
-    const history = await RatingHistory.find({
-      userId: req.user._id,
-      platform,
-    })
-      .sort({ date: 1 })
-      .lean();
+    const history = await prisma.ratingHistory.findMany({
+      where: {
+        userId: req.user.id,
+        platform,
+      },
+      orderBy: { date: "asc" },
+    });
 
     res.json({
       platform,
@@ -203,6 +231,7 @@ router.get("/rating-history/:platform", auth, async (req, res) => {
       })),
     });
   } catch (err) {
+    console.error("Rating history error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

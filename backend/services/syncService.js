@@ -1,6 +1,4 @@
-const PlatformConnection = require("../models/PlatformConnection");
-const UserStats = require("../models/UserStats");
-const DailySubmissions = require("../models/DailySubmissions");
+const prisma = require("../prisma/client");
 
 const fetchers = {
   leetcode: require("./fetchers/leetcode"),
@@ -14,9 +12,8 @@ const fetchers = {
 
 async function syncUser(userId) {
   try {
-    const connections = await PlatformConnection.find({
-      userId,
-      isConnected: true,
+    const connections = await prisma.platformConnection.findMany({
+      where: { userId, isConnected: true },
     });
 
     if (connections.length === 0) return;
@@ -64,34 +61,70 @@ async function syncUser(userId) {
 
       if (data.submissions && data.submissions.length > 0) {
         const bulkOps = data.submissions.map((s) => ({
-          updateOne: {
-            filter: {
+          where: {
+            userId_platform_date: {
               userId,
               platform: conn.platform,
               date: new Date(s.date),
             },
-            update: { $set: { count: s.count } },
-            upsert: true,
+          },
+          update: { count: s.count },
+          create: {
+            userId,
+            platform: conn.platform,
+            date: new Date(s.date),
+            count: s.count,
           },
         }));
-        if (bulkOps.length > 0) {
-          await DailySubmissions.bulkWrite(bulkOps, { ordered: false });
+
+        for (const op of bulkOps) {
+          await prisma.dailySubmission.upsert(op);
         }
       }
 
-      conn.totalSolved = data.totalSolved || 0;
-      conn.topics = (data.topics || []).slice(0, 20);
-      conn.lastSyncedAt = new Date();
-      await conn.save();
+      await prisma.platformConnection.update({
+        where: { id: conn.id },
+        data: {
+          totalSolved: data.totalSolved || 0,
+          topics: (data.topics || []).slice(0, 20),
+          dayStreak: data.dayStreak || 0,
+          bestStreak: data.bestStreak || 0,
+          lastSyncedAt: new Date(),
+          rating: data.rating || 0,
+          maxRating: data.maxRating || 0,
+        },
+      });
+
+      if (data.rating && data.rating > 0) {
+        await prisma.ratingHistory.upsert({
+          where: {
+            userId_platform_date: {
+              userId,
+              platform: conn.platform,
+              date: new Date(),
+            },
+          },
+          update: { rating: data.rating },
+          create: {
+            userId,
+            platform: conn.platform,
+            date: new Date(),
+            rating: data.rating,
+          },
+        });
+      }
     }
 
-    const allRatings = [currentCfRating, currentLcRating, currentCcRating, currentHrRating, currentAtRating, currentGfgRating].filter(r => r > 0);
+    const allRatings = [
+      currentCfRating, currentLcRating, currentCcRating,
+      currentHrRating, currentAtRating, currentGfgRating,
+    ].filter((r) => r > 0);
     const avgRating = allRatings.length > 0 ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length : 0;
     const earnedPoints = 0.5 * avgRating + 0.25 * totalSolved + 0.25 * maxStreak;
 
-    await UserStats.findOneAndUpdate(
-      { userId },
-      {
+    await prisma.userStats.upsert({
+      where: { userId },
+      update: {
         totalSolved,
         maxCfRating, currentCfRating,
         maxLcRating, currentLcRating,
@@ -103,24 +136,56 @@ async function syncUser(userId) {
         bestStreak: maxStreak,
         earnedPoints: Math.round(earnedPoints * 100) / 100,
         lastUpdated: new Date(),
-      }
-    );
-  } catch {
-    /* silenty fail for individual sync */
+        platformRatings: {
+          codeforces: currentCfRating,
+          leetcode: currentLcRating,
+          codechef: currentCcRating,
+          hackerrank: currentHrRating,
+          atcoder: currentAtRating,
+          geeksforgeeks: currentGfgRating,
+        },
+      },
+      create: {
+        userId,
+        totalSolved,
+        maxCfRating, currentCfRating,
+        maxLcRating, currentLcRating,
+        maxCcRating, currentCcRating,
+        maxHrRating, currentHrRating,
+        maxAtRating, currentAtRating,
+        maxGfgRating, currentGfgRating,
+        dayStreak: currentStreak,
+        bestStreak: maxStreak,
+        earnedPoints: Math.round(earnedPoints * 100) / 100,
+        lastUpdated: new Date(),
+        platformRatings: {
+          codeforces: currentCfRating,
+          leetcode: currentLcRating,
+          codechef: currentCcRating,
+          hackerrank: currentHrRating,
+          atcoder: currentAtRating,
+          geeksforgeeks: currentGfgRating,
+        },
+      },
+    });
+  } catch (err) {
+    console.error(`Sync failed for user ${userId}:`, err);
   }
 }
 
 async function syncAllUsers() {
   try {
-    const connected = await PlatformConnection.distinct("userId", {
-      isConnected: true,
+    const connections = await prisma.platformConnection.findMany({
+      where: { isConnected: true },
+      distinct: ["userId"],
+      select: { userId: true },
     });
 
-    for (const userId of connected) {
-      await syncUser(userId);
+    for (const conn of connections) {
+      await syncUser(conn.userId);
     }
-  } catch {
-    /* silenty fail for batch sync */
+  } catch (err) {
+    console.error("Batch sync failed:", err);
   }
 }
 

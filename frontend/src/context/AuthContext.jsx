@@ -1,65 +1,59 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import api from "../api/axios";
+import { createContext, useContext, useEffect, useState } from "react";
+import { useAuth as useClerkAuth, useUser } from "@clerk/clerk-react";
+import api, { setGetTokenFn } from "../api/axios";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const { isLoaded, isSignedIn, getToken } = useClerkAuth();
+  const { user: clerkUser } = useUser();
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("token"));
   const [loading, setLoading] = useState(true);
 
-  const loadUser = useCallback(async () => {
-    const stored = localStorage.getItem("token");
-    if (!stored) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await api.get("/auth/me");
-      setUser(res.data.user);
-    } catch {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      setToken(null);
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    setGetTokenFn(getToken);
+  }, [getToken]);
 
   useEffect(() => {
-    loadUser();
-  }, [loadUser]);
+    if (isLoaded) {
+      setLoading(false);
+      if (isSignedIn && clerkUser) {
+        fetchUserProfile();
+      }
+    }
+  }, [isLoaded, isSignedIn, clerkUser]);
 
-  const login = async (email, password) => {
-    const res = await api.post("/auth/login", { email, password });
-    const { token: t, user: u } = res.data;
-    localStorage.setItem("token", t);
-    localStorage.setItem("user", JSON.stringify(u));
-    setToken(t);
-    setUser(u);
-    return u;
-  };
-
-  const signup = async (email, password, displayName) => {
-    const res = await api.post("/auth/signup", { email, password, displayName });
-    const { token: t, user: u } = res.data;
-    localStorage.setItem("token", t);
-    localStorage.setItem("user", JSON.stringify(u));
-    setToken(t);
-    setUser(u);
-    return u;
+  const fetchUserProfile = async () => {
+    try {
+      const token = await getToken();
+      if (token) {
+        const res = await api.get("/user/profile", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUser(res.data.user);
+      }
+    } catch (err) {
+      console.error("Failed to fetch user profile:", err);
+      setUser(null);
+    }
   };
 
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setToken(null);
     setUser(null);
   };
 
+  const value = {
+    user,
+    clerkUser,
+    isLoaded,
+    isSignedIn,
+    loading,
+    logout,
+    refreshUser: fetchUserProfile,
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, signup, logout, loadUser }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

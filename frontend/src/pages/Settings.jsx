@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { UserButton } from "@clerk/clerk-react";
 import api from "../api/axios";
 
 const TABS = ["Basic Info", "Profile Details", "Platforms", "Account"];
@@ -44,13 +45,12 @@ function DeleteModal({ open, onClose, onConfirm }) {
 }
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const [tab, setTab] = useState("Account");
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("success");
 
   const [basic, setBasic] = useState({ displayName: "", bio: "", avatar: "" });
-  const [password, setPassword] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" });
   const [codefolioId, setCodefolioId] = useState("");
   const [platforms, setPlatforms] = useState([]);
   const [platformHandles, setPlatformHandles] = useState({});
@@ -104,6 +104,7 @@ export default function SettingsPage() {
         avatar: basic.avatar,
       });
       showMsg("Profile updated");
+      await refreshUser();
     } catch (err) {
       showMsg(err.response?.data?.error || "Failed to update profile", "error");
     }
@@ -114,22 +115,8 @@ export default function SettingsPage() {
       if (codefolioId !== user?.codefolioId) {
         await api.put("/user/profile", { codefolioId });
       }
-      if (password.newPassword) {
-        if (password.newPassword !== password.confirmPassword) {
-          showMsg("Passwords do not match", "error");
-          return;
-        }
-        if (password.newPassword.length < 6) {
-          showMsg("Password must be at least 6 characters", "error");
-          return;
-        }
-        await api.put("/user/password", {
-          oldPassword: password.oldPassword,
-          newPassword: password.newPassword,
-        });
-      }
       showMsg("Account updated");
-      setPassword({ oldPassword: "", newPassword: "", confirmPassword: "" });
+      await refreshUser();
     } catch (err) {
       showMsg(err.response?.data?.error || "Failed to update account", "error");
     }
@@ -288,6 +275,7 @@ export default function SettingsPage() {
                   try {
                     await api.put("/user/profile", { badges: selectedBadges });
                     showMsg("Badges saved");
+                    await refreshUser();
                   } catch {
                     showMsg("Failed to save badges", "error");
                   }
@@ -360,7 +348,7 @@ export default function SettingsPage() {
         {tab === "Account" && (
           <>
             <h2 className="text-2xl font-bold mb-1">Accounts</h2>
-            <p className="text-text-muted mb-8">You can manage your accounts here.</p>
+            <p className="text-text-muted mb-8">Manage your authentication and account settings.</p>
 
             <div className="mb-8">
               <h3 className="text-lg font-semibold mb-4">Account Information</h3>
@@ -385,38 +373,18 @@ export default function SettingsPage() {
             </div>
 
             <div className="mb-8">
-              <h3 className="text-lg font-semibold mb-4">Update Password</h3>
-              <div className="space-y-4 max-w-md">
-                <div>
-                  <label className="text-sm text-text-muted block mb-1">Original Password:</label>
-                  <input
-                    type="password"
-                    value={password.oldPassword}
-                    onChange={(e) => setPassword({ ...password, oldPassword: e.target.value })}
-                    className="w-full bg-input-bg border border-gray-700 p-2.5 rounded text-sm focus:outline-none focus:border-accent-cyan"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-text-muted block mb-1">New Password:</label>
-                  <input
-                    type="password"
-                    value={password.newPassword}
-                    onChange={(e) => setPassword({ ...password, newPassword: e.target.value })}
-                    className="w-full bg-input-bg border border-gray-700 p-2.5 rounded text-sm focus:outline-none focus:border-accent-cyan"
-                    placeholder="Min 6 characters"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-text-muted block mb-1">Confirm Password:</label>
-                  <input
-                    type="password"
-                    value={password.confirmPassword}
-                    onChange={(e) => setPassword({ ...password, confirmPassword: e.target.value })}
-                    className="w-full bg-input-bg border border-gray-700 p-2.5 rounded text-sm focus:outline-none focus:border-accent-cyan"
-                    placeholder="Repeat new password"
-                  />
-                </div>
-              </div>
+              <h3 className="text-lg font-semibold mb-4">Security</h3>
+              <p className="text-text-muted text-sm mb-4">
+                Password and authentication methods are managed by Clerk.
+              </p>
+              <UserButton
+                appearance={{
+                  elements: {
+                    avatarBox: "w-8 h-8",
+                    userButtonPopover: "bg-panel-bg border border-gray-800",
+                  },
+                }}
+              />
             </div>
 
             <div className="flex justify-between items-center mt-10">

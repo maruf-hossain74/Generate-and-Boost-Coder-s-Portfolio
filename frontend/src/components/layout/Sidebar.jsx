@@ -12,6 +12,7 @@ import {
 import { useState, useEffect } from "react";
 import Logo from "../Logo";
 import api from "../../api/axios";
+import { UserButton } from "@clerk/clerk-react";
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -55,7 +56,7 @@ export default function Sidebar() {
       <div className="mb-10">
         <Logo className="h-8 w-auto" />
       </div>
-      <nav className="space-y-1">
+      <nav className="space-y-1 flex-1">
         {navItems.map((item) => (
           <NavLink
             key={item.to}
@@ -73,6 +74,17 @@ export default function Sidebar() {
           </NavLink>
         ))}
       </nav>
+      <div className="mt-auto p-4 border-t border-gray-800">
+        <UserButton
+          appearance={{
+            elements: {
+              avatarBox: "w-8 h-8",
+              userButtonPopover: "bg-panel-bg border border-gray-800",
+            },
+          }}
+          afterSignOutUrl="/"
+        />
+      </div>
     </div>
   );
 

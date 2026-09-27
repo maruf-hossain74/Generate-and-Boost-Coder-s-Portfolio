@@ -1,9 +1,16 @@
 const express = require("express");
-const User = require("../models/User");
-const UserStats = require("../models/UserStats");
-const LeaderboardCache = require("../models/LeaderboardCache");
+const prisma = require("../prisma/client");
 
 const router = express.Router();
+
+const platformRatingFields = {
+  codeforces: "currentCfRating",
+  leetcode: "currentLcRating",
+  codechef: "currentCcRating",
+  hackerrank: "currentHrRating",
+  atcoder: "currentAtRating",
+  geeksforgeeks: "currentGfgRating",
+};
 
 router.get("/", async (req, res) => {
   try {
@@ -11,63 +18,64 @@ router.get("/", async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const [users, total] = await Promise.all([
-      UserStats.aggregate([
-        { $sort: { earnedPoints: -1, totalSolved: -1 } },
-        { $skip: skip },
-        { $limit: limit },
-        {
-          $lookup: {
-            from: "users",
-            localField: "userId",
-            foreignField: "_id",
-            as: "user",
+    const [stats, total] = await Promise.all([
+      prisma.userStats.findMany({
+        orderBy: [{ earnedPoints: "desc" }, { totalSolved: "desc" }],
+        skip,
+        take: limit,
+        include: {
+          user: {
+            select: {
+              displayName: true,
+              codefolioId: true,
+              avatar: true,
+            },
           },
         },
-        { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
-        {
-          $project: {
-            _id: 0,
-            userId: 1,
-            totalSolved: 1,
-            earnedPoints: 1,
-            currentCfRating: 1,
-            currentLcRating: 1,
-            currentCcRating: 1,
-            currentHrRating: 1,
-            currentAtRating: 1,
-            currentGfgRating: 1,
-            dayStreak: 1,
-            bestStreak: 1,
-            "user.displayName": 1,
-            "user.codefolioId": 1,
-            "user.avatar": 1,
-          },
-        },
-      ]),
-      UserStats.countDocuments({}),
+      }),
+      prisma.userStats.count(),
     ]);
 
     const entries = [];
-    for (let i = 0; i < users.length; i++) {
-      const u = users[i];
+    for (let i = 0; i < stats.length; i++) {
+      const u = stats[i];
       const rank = skip + i + 1;
       const userId = u.userId;
 
       let rankChange = 0;
       if (userId) {
-        const cache = await LeaderboardCache.findOne({ userId });
+        const cache = await prisma.leaderboardCache.findUnique({
+          where: { userId },
+        });
         if (cache) {
           rankChange = cache.rank - rank;
         }
-        await LeaderboardCache.findOneAndUpdate(
-          { userId },
-          { totalScore: u.earnedPoints || 0, totalSolved: u.totalSolved || 0, cfRating: u.currentCfRating || 0, streak: u.dayStreak || 0, rank, lastUpdated: new Date() },
-          { upsert: true }
-        );
+        await prisma.leaderboardCache.upsert({
+          where: { userId },
+          update: {
+            totalScore: u.earnedPoints || 0,
+            totalSolved: u.totalSolved || 0,
+            cfRating: u.currentCfRating || 0,
+            streak: u.dayStreak || 0,
+            rank,
+            lastUpdated: new Date(),
+          },
+          create: {
+            userId,
+            totalScore: u.earnedPoints || 0,
+            totalSolved: u.totalSolved || 0,
+            cfRating: u.currentCfRating || 0,
+            streak: u.dayStreak || 0,
+            rank,
+          },
+        });
       }
 
-      const score = u.earnedPoints || (0.5 * (u.currentCfRating || 0) + 0.25 * (u.totalSolved || 0) + 0.25 * (u.bestStreak || 0));
+      const score =
+        u.earnedPoints ||
+        0.5 * (u.currentCfRating || 0) +
+          0.25 * (u.totalSolved || 0) +
+          0.25 * (u.bestStreak || 0);
 
       entries.push({
         rank,
@@ -93,6 +101,7 @@ router.get("/", async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("Leaderboard error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -104,35 +113,54 @@ router.get("/search", async (req, res) => {
       return res.json({ leaderboard: [] });
     }
 
-    const regex = new RegExp(q, "i");
-    const users = await User.find({
-      $or: [{ displayName: regex }, { codefolioId: regex }],
-    }).select("_id displayName codefolioId avatar");
+    const users = await prisma.user.findMany({
+      where: {
+        OR: [
+          { displayName: { contains: q, mode: "insensitive" } },
+          { codefolioId: { contains: q, mode: "insensitive" } },
+        ],
+      },
+      select: {
+        id: true,
+        displayName: true,
+        codefolioId: true,
+        avatar: true,
+      },
+    });
 
     if (users.length === 0) {
       return res.json({ leaderboard: [] });
     }
 
-    const userIds = users.map((u) => u._id);
-    const stats = await UserStats.find({ userId: { $in: userIds } });
+    const userIds = users.map((u) => u.id);
+    const stats = await prisma.userStats.findMany({
+      where: { userId: { in: userIds } },
+    });
 
     const statsMap = {};
     for (const s of stats) {
-      statsMap[s.userId.toString()] = s;
+      statsMap[s.userId] = s;
     }
 
-    const allStats = await UserStats.find({}).sort({ earnedPoints: -1, totalSolved: -1 });
+    const allStats = await prisma.userStats.findMany({
+      orderBy: [{ earnedPoints: "desc" }, { totalSolved: "desc" }],
+      select: { userId: true },
+    });
     const rankMap = {};
     allStats.forEach((s, i) => {
-      rankMap[s.userId.toString()] = i + 1;
+      rankMap[s.userId] = i + 1;
     });
 
     const entries = users
       .map((u) => {
-        const s = statsMap[u._id.toString()];
-        const score = s?.earnedPoints || (0.5 * (s?.currentCfRating || 0) + 0.25 * (s?.totalSolved || 0) + 0.25 * (s?.bestStreak || 0));
+        const s = statsMap[u.id];
+        const score =
+          s?.earnedPoints ||
+          0.5 * (s?.currentCfRating || 0) +
+            0.25 * (s?.totalSolved || 0) +
+            0.25 * (s?.bestStreak || 0);
         return {
-          rank: rankMap[u._id.toString()] || 0,
+          rank: rankMap[u.id] || 0,
           displayName: u.displayName || "Unknown",
           codefolioId: u.codefolioId || "",
           avatar: u.avatar || "",
@@ -146,6 +174,7 @@ router.get("/search", async (req, res) => {
 
     res.json({ leaderboard: entries });
   } catch (err) {
+    console.error("Leaderboard search error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -157,61 +186,28 @@ router.get("/platform/:platform", async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const platformRatingFields = {
-      codeforces: "currentCfRating",
-      leetcode: "currentLcRating",
-      codechef: "currentCcRating",
-      hackerrank: "currentHrRating",
-      atcoder: "currentAtRating",
-      geeksforgeeks: "currentGfgRating",
-    };
     const sortField = platformRatingFields[platform] || "totalSolved";
 
     const [stats, total] = await Promise.all([
-      UserStats.aggregate([
-        { $match: { [sortField]: { $gt: 0 } } },
-        { $sort: { [sortField]: -1 } },
-        { $skip: skip },
-        { $limit: limit },
-        {
-          $lookup: {
-            from: "users",
-            localField: "userId",
-            foreignField: "_id",
-            as: "user",
+      prisma.userStats.findMany({
+        where: { [sortField]: { gt: 0 } },
+        orderBy: { [sortField]: "desc" },
+        skip,
+        take: limit,
+        include: {
+          user: {
+            select: {
+              displayName: true,
+              codefolioId: true,
+              avatar: true,
+            },
           },
         },
-        { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
-        {
-          $project: {
-            _id: 0,
-            totalSolved: 1,
-            earnedPoints: 1,
-            currentCfRating: 1,
-            currentLcRating: 1,
-            currentCcRating: 1,
-            currentHrRating: 1,
-            currentAtRating: 1,
-            currentGfgRating: 1,
-            dayStreak: 1,
-            "user.displayName": 1,
-            "user.codefolioId": 1,
-            "user.avatar": 1,
-          },
-        },
-      ]),
-      UserStats.countDocuments({ [sortField]: { $gt: 0 } }),
+      }),
+      prisma.userStats.count({ where: { [sortField]: { gt: 0 } } }),
     ]);
 
-    const platformRatingFieldsFull = {
-      codeforces: "currentCfRating",
-      leetcode: "currentLcRating",
-      codechef: "currentCcRating",
-      hackerrank: "currentHrRating",
-      atcoder: "currentAtRating",
-      geeksforgeeks: "currentGfgRating",
-    };
-    const ratingField = platformRatingFieldsFull[platform] || "currentCfRating";
+    const ratingField = platformRatingFields[platform] || "currentCfRating";
 
     const entries = stats.map((u, i) => ({
       rank: skip + i + 1,
@@ -236,6 +232,7 @@ router.get("/platform/:platform", async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("Platform leaderboard error:", err);
     res.status(500).json({ error: "Server error" });
   }
 });

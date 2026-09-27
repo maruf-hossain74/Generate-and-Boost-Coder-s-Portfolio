@@ -1,11 +1,8 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
+import { SignedIn, SignedOut, UserButton } from "@clerk/clerk-react";
 import PublicLayout from "./components/layout/PublicLayout";
 import ProtectedLayout from "./components/layout/ProtectedLayout";
-import ProtectedRoute from "./components/auth/ProtectedRoute";
 import Landing from "./pages/Landing";
-import Login from "./pages/Login";
-import Signup from "./pages/Signup";
-import ForgotPassword from "./pages/ForgotPassword";
 import Dashboard from "./pages/Dashboard";
 import Portfolio from "./pages/Portfolio";
 import LeaderboardPage from "./pages/Leaderboard";
@@ -14,15 +11,31 @@ import PlatformsPage from "./pages/Platforms";
 import SettingsPage from "./pages/Settings";
 import PricingPage from "./pages/Pricing";
 import BlogPage from "./pages/Blog";
+import { ClerkSignIn, ClerkSignUp } from "./components/auth/ClerkAuth";
+
+function ProtectedRoute({ children }) {
+  return (
+    <SignedIn>
+      {children}
+    </SignedIn>
+  );
+}
+
+function PublicOnlyRoute({ children }) {
+  return (
+    <SignedOut>
+      {children}
+    </SignedOut>
+  );
+}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/login" element={<PublicOnlyRoute><ClerkSignIn /></PublicOnlyRoute>} />
+        <Route path="/signup" element={<PublicOnlyRoute><ClerkSignUp /></PublicOnlyRoute>} />
         <Route path="/portfolio/:codefolioId" element={<Portfolio />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/blog" element={<BlogPage />} />
@@ -42,6 +55,7 @@ export default function App() {
         <Route path="/platforms" element={<PlatformsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

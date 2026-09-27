@@ -1,5 +1,5 @@
 const axios = require("axios");
-const Contest = require("../models/Contest");
+const prisma = require("../prisma/client");
 
 async function fetchCodeforces() {
   try {
@@ -8,9 +8,14 @@ async function fetchCodeforces() {
 
     const upcoming = res.data.result.filter((c) => c.phase === "BEFORE");
     for (const c of upcoming) {
-      await Contest.findOneAndUpdate(
-        { platform: "codeforces", name: c.name },
-        {
+      await prisma.contest.upsert({
+        where: {
+          platform_name: {
+            platform: "codeforces",
+            name: c.name,
+          },
+        },
+        update: {
           platform: "codeforces",
           name: c.name,
           description: "",
@@ -19,11 +24,19 @@ async function fetchCodeforces() {
           duration: c.durationSeconds || 0,
           isActive: true,
         },
-        { upsert: true, new: true }
-      );
+        create: {
+          platform: "codeforces",
+          name: c.name,
+          description: "",
+          url: `https://codeforces.com/contest/${c.id}`,
+          startTime: new Date(c.startTimeSeconds * 1000),
+          duration: c.durationSeconds || 0,
+          isActive: true,
+        },
+      });
     }
-  } catch {
-    /* silenty fail */
+  } catch (err) {
+    console.error("Codeforces contest fetch error:", err);
   }
 }
 
@@ -42,9 +55,14 @@ async function fetchLeetcode() {
 
     const contests = res.data?.data?.upcomingContests || [];
     for (const c of contests) {
-      await Contest.findOneAndUpdate(
-        { platform: "leetcode", name: c.title },
-        {
+      await prisma.contest.upsert({
+        where: {
+          platform_name: {
+            platform: "leetcode",
+            name: c.title,
+          },
+        },
+        update: {
           platform: "leetcode",
           name: c.title,
           description: "",
@@ -53,11 +71,19 @@ async function fetchLeetcode() {
           duration: c.duration || 0,
           isActive: true,
         },
-        { upsert: true, new: true }
-      );
+        create: {
+          platform: "leetcode",
+          name: c.title,
+          description: "",
+          url: `https://leetcode.com/contest/${c.titleSlug}`,
+          startTime: new Date(c.startTime * 1000),
+          duration: c.duration || 0,
+          isActive: true,
+        },
+      });
     }
-  } catch {
-    /* silenty fail */
+  } catch (err) {
+    console.error("LeetCode contest fetch error:", err);
   }
 }
 
@@ -70,9 +96,14 @@ async function fetchCodechef() {
     const future = res.data?.future_contests || [];
     for (const c of future) {
       const name = c.contest_name || c.contest_code;
-      await Contest.findOneAndUpdate(
-        { platform: "codechef", name },
-        {
+      await prisma.contest.upsert({
+        where: {
+          platform_name: {
+            platform: "codechef",
+            name,
+          },
+        },
+        update: {
           platform: "codechef",
           name,
           description: c.contest_description || "",
@@ -81,11 +112,19 @@ async function fetchCodechef() {
           duration: parseInt(c.contest_duration) * 60 || 0,
           isActive: true,
         },
-        { upsert: true, new: true }
-      );
+        create: {
+          platform: "codechef",
+          name,
+          description: c.contest_description || "",
+          url: `https://www.codechef.com/${c.contest_code}`,
+          startTime: new Date(c.contest_start_date_iso || c.contest_start_date),
+          duration: parseInt(c.contest_duration) * 60 || 0,
+          isActive: true,
+        },
+      });
     }
-  } catch {
-    /* silenty fail */
+  } catch (err) {
+    console.error("CodeChef contest fetch error:", err);
   }
 }
 
@@ -96,7 +135,9 @@ async function refreshContests() {
     fetchCodechef(),
   ]);
 
-  await Contest.deleteMany({ startTime: { $lt: new Date() }, isActive: true });
+  await prisma.contest.deleteMany({
+    where: { startTime: { lt: new Date() }, isActive: true },
+  });
 }
 
 module.exports = { refreshContests };
