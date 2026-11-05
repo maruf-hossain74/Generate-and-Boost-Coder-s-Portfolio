@@ -4,10 +4,10 @@
 
 ### Replaced brand logo/text with PNG image
 
-- Added `frontend/resources/logos/CodeFolioLogo.png`
+- Added `frontend/resources/logos/CPFolioLogo.png`
 - Created `frontend/src/components/Logo.jsx` — reusable clickable logo component
   - Click navigates to `/dashboard` if logged in, otherwise refreshes landing page
-- Replaced all CF icon + "CODEFOLIO" brand text with the PNG in:
+- Replaced all CF icon + "CPFOLIO" brand text with the PNG in:
   - `Sidebar.jsx` (sidebar navigation)
   - `Landing.jsx` (navbar + footer)
   - `Login.jsx` (left panel header)
@@ -100,7 +100,7 @@
   - Landing demo card: same approach with `#demo-profile-card` element
 
 - **Fixed Portfolio public header** (`frontend/src/pages/Portfolio.jsx`):
-  - Added `Logo` component (clickable CodeFolio PNG)
+  - Added `Logo` component (clickable CPFolio PNG)
   - Added nav links: "Dashboard" (if authenticated) or "Portfolios" + "Sign In" (if unauthenticated)
 
 - **Created Pricing & Blog pages** (`frontend/src/pages/Pricing.jsx`, `Blog.jsx`, `App.jsx`):
@@ -113,7 +113,7 @@
   - Updated handle to "@maruf_codes"
 
 - **Fixed protected portfolio route** (`frontend/src/App.jsx`):
-  - Added `:codefolioId` param to protected `<Route path="/portfolio/:codefolioId">`
+  - Added `:cpfolioId` param to protected `<Route path="/portfolio/:cpfolioId">`
   - Kept param-less `"/portfolio"` as fallback for authenticated users without a URL param
 
 ### Backend Fixes
@@ -169,7 +169,7 @@
 - **User route** (`backend/routes/user.js`):
   - Profile update now accepts `badges` array and saves it to User model.
   - Portfolio endpoint returns per-platform ratings (current + max) alongside platform data.
-  - New public `/user/portfolio/:codefolioId/rating-history/:platform` endpoint for portfolio rating charts.
+  - New public `/user/portfolio/:cpfolioId/rating-history/:platform` endpoint for portfolio rating charts.
 
 - **New model** (`backend/models/RatingHistory.js`): Stores per-user per-platform rating history over time.
 
@@ -218,10 +218,10 @@
 
 ## 2026-07-28 — Logo swap for light mode
 
-- Added `frontend/resources/logos/logo-day.png` — light-themed CodeFolio logo
+- Added `frontend/resources/logos/logo-day.png` — light-themed CPFolio logo
 - Updated `frontend/src/components/Logo.jsx`:
   - Imports `useTheme` from ThemeContext
-  - Shows `logo-day.png` when `theme === "light"`, shows `CodefolioLogo.png` otherwise
+  - Shows `logo-day.png` when `theme === "light"`, shows `CpfolioLogo.png` otherwise
   - Applies to all pages using the shared Logo component (Sidebar, Landing, Login, Portfolio, Pricing, Blog)
 - Added theme toggle button to `frontend/src/pages/Login.jsx`:
   - Sun/Moon icon positioned to the right of the logo in the left panel

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maruf Hossain — CPFolio Portfolio</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#090d14;--panel:#121927;--card:#1a2235;--cyan:#13d4f1;--muted:#8f9bb3;--b1:rgba(255,255,255,.05);--b2:rgba(255,255,255,.1);--green:#10b981;--orange:#f97316;--purple:#a855f7;--gold:#f59e0b}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:#e6ebf5;font-family:Inter,system-ui,sans-serif;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:5;background:rgba(9,13,20,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--b1)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em}
+.logo i{font-style:normal;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),var(--purple));color:#06101a;font-size:13px;box-shadow:0 0 18px rgba(19,212,241,.35)}
+nav a{color:var(--muted);text-decoration:none;font-size:14px;margin-left:20px}
+nav a.btn{color:#06101a}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--b2);background:var(--card);color:#e6ebf5;padding:9px 16px;border-radius:10px;font:600 13px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--cyan);border-color:var(--cyan);color:#06101a}
+.btn:hover{filter:brightness(1.12)}
+.hero{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin:36px 0 24px;padding:28px;border-radius:20px;background:radial-gradient(900px 260px at 0 0,rgba(19,212,241,.12),transparent),var(--panel);border:1px solid var(--b1)}
+.av{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font:700 34px Inter;color:#06101a;background:linear-gradient(135deg,var(--cyan),var(--purple));box-shadow:0 0 0 4px var(--bg),0 0 0 6px rgba(19,212,241,.5)}
+.hero h1{font-size:28px;letter-spacing:-.01em}
+.handle{color:var(--cyan);font-size:14px}
+.hero p{color:var(--muted);max-width:560px;margin:6px 0 12px;font-size:14px}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tag{font-size:12px;padding:4px 11px;border-radius:99px;border:1px solid var(--b2);background:var(--card);color:#cfd8ea}
+.tag.c{border-color:rgba(19,212,241,.4);color:var(--cyan)}
+.hero .acts{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:34px}
+.stat{background:var(--panel);border:1px solid var(--b1);border-radius:16px;padding:18px}
+.stat b{display:block;font:700 28px 'JetBrains Mono',monospace}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+h2{font-size:18px;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+h2 small{font-weight:400;color:var(--muted);font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--b2);background:transparent;color:var(--muted);padding:6px 13px;border-radius:99px;font:500 13px Inter;cursor:pointer;display:flex;align-items:center;gap:7px}
+.chip i{width:8px;height:8px;border-radius:50%}
+.chip.on{color:#fff;background:var(--card);border-color:var(--cyan)}
+.plats{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;margin-bottom:34px}
+.pb{background:var(--panel);border:1px solid var(--b1);border-top:3px solid var(--c);border-radius:16px;padding:18px}
+.pb header{position:static;background:none;border:0;backdrop-filter:none;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.pb header b{display:flex;align-items:center;gap:9px;font-size:16px}
+.pb header b i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.pb header a{font-size:12px;color:var(--muted);text-decoration:none}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.cell{background:var(--card);border-radius:12px;padding:11px}
+.cell small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.cell b{font:700 19px 'JetBrains Mono',monospace}
+.cell em{display:block;font-style:normal;font-size:11px;color:var(--muted)}
+.cap{font-size:11px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between}
+svg.ch{width:100%;height:96px;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:34px}
+.box{background:var(--panel);border:1px solid var(--b1);border-radius:16px;padding:20px}
+.heat{overflow-x:auto;padding-bottom:4px}
+.hm{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);gap:3px;width:max-content}
+.hm i{width:11px;height:11px;border-radius:3px;background:#182033}
+.hm i[data-l="1"]{background:#0e4a55}.hm i[data-l="2"]{background:#0e7f90}.hm i[data-l="3"]{background:#11b3cb}.hm i[data-l="4"]{background:var(--cyan)}
+.lg{display:flex;gap:5px;align-items:center;font-size:11px;color:var(--muted);margin-top:10px}
+.lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.topic{margin-bottom:13px}
+.topic div{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.bar{height:8px;border-radius:99px;background:#182033;overflow:hidden}
+.bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--purple))}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.bd{background:var(--card);border:1px solid var(--b1);border-radius:14px;padding:14px 10px;text-align:center}
+.bd s{display:block;text-decoration:none;font-size:26px;color:var(--gold);filter:drop-shadow(0 0 8px rgba(245,158,11,.5))}
+.bd b{font-size:13px;display:block}.bd small{color:var(--muted);font-size:11px}
+footer{border-top:1px solid var(--b1);padding:26px 0;color:var(--muted);font-size:13px;text-align:center;margin-top:10px}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.plats{grid-template-columns:1fr}.hero .acts{margin-left:0}nav a:not(.btn){display:none}}
+@media print{header,.chips,.acts{display:none!important}body{background:#090d14}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="logo"><i>CP</i>CPFOLIO</div>
+  <nav><a href="#">Portfolios</a><a href="#" class="btn pri">Sign In</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="av">MH</div>
+    <div>
+      <h1>Maruf Hossain</h1>
+      <div class="handle mono">@maruf_codes · Full Stack Dev · CP</div>
+      <p>CSE student at JKKNIU. Competitive programmer and full-stack developer who loves graphs, DP and shipping side projects.</p>
+      <div class="tags"><span class="tag c">Competitive Programmer</span><span class="tag c">Open Source</span><span class="tag">Web Developer</span></div>
+    </div>
+    <div class="acts">
+      <button class="btn" id="share">🔗 Share Portfolio</button>
+      <button class="btn pri" onclick="window.print()">⬇ Export PDF</button>
+    </div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+
+  <h2>Platform Stats <small id="pc"></small></h2>
+  <div class="chips" id="chips"></div>
+  <section class="plats" id="plats"></section>
+
+  <h2>Activity <small>all platforms combined · last 12 months</small></h2>
+  <section class="box heat" style="margin-bottom:34px">
+    <div class="hm" id="hm"></div>
+    <div class="lg">Less <i style="background:#182033"></i><i style="background:#0e4a55"></i><i style="background:#0e7f90"></i><i style="background:#11b3cb"></i><i style="background:#13d4f1"></i> More · <span id="hmsum" class="mono"></span></div>
+  </section>
+
+  <section class="two">
+    <div class="box"><h2>Topic Mastery</h2><div id="topics"></div></div>
+    <div class="box"><h2>Achievements &amp; Badges</h2><div class="badges" id="badges"></div></div>
+  </section>
+</main>
+<footer>Generated with CPFolio · Generate and Boost Coder's Portfolio · © 2026</footer>
+
+<script>
+/* ---- DEMO DATA: replace with GET /api/user/portfolio/:cpfolioId ---- */
+const wave=(a,b,n,s,amp)=>Array.from({length:n},(_,i)=>Math.round(a+(b-a)*i/(n-1)+Math.sin(i*1.9+s)*amp*(1-i/(n*1.3))));
+const P=[
+{k:'LeetCode',c:'#f97316',h:'maruf_lc',n:1284,cells:[['Solved','1,284','E 612 · M 541 · H 131'],['Rating','2,031','max 2,100'],['Streak','147d','best 203d']],cap:'Contest rating',s:wave(1500,2031,18,1,70)},
+{k:'Codeforces',c:'#3b82f6',h:'maruf_cf',n:1347,cells:[['Solved','1,347','rated 902'],['Rating','1,303','max 1,409 · Pupil'],['Streak','64d','best 91d']],cap:'Contest rating',s:wave(900,1303,22,2,90)},
+{k:'CodeChef',c:'#a855f7',h:'maruf_cc',n:318,cells:[['Solved','318','practice 270'],['Rating','1,742','max 1,801 · 4★'],['Streak','21d','best 48d']],cap:'Contest rating',s:wave(1300,1742,14,3,60)},
+{k:'AtCoder',c:'#ef4444',h:'maruf_ac',n:196,cells:[['Solved','196','ABC/ARC'],['Rating','1,012','max 1,088 · Green'],['Streak','9d','best 22d']],cap:'Contest rating',s:wave(600,1012,12,4,55)},
+{k:'HackerRank',c:'#10b981',h:'maruf_hr',n:241,cells:[['Solved','241','5★ Problem Solving'],['Badges','12','gold 6'],['Streak','15d','best 40d']],cap:'Points (cumulative)',s:wave(200,2450,14,5,60)},
+{k:'GeeksforGeeks',c:'#14b8a6',h:'maruf_gfg',n:538,cells:[['Solved','538','E 211 · M 274 · H 53'],['Score','2,914','institute rank #3'],['Streak','33d','best 120d']],cap:'Coding score',s:wave(900,2914,16,6,80)},
+{k:'GitHub',c:'#e2e8f0',h:'maruf-codes',n:0,cells:[['Repos','34','public'],['Stars','186','earned'],['Streak','28d','best 77d']],cap:'Contributions / month',s:[22,31,18,45,60,38,52,71,64,49,83,96]},
+{k:'Codewars',c:'#ec4899',h:'maruf_cw',n:148,cells:[['Kata','148','completed'],['Rank','4 kyu','honor 1,920'],['Streak','12d','best 30d']],cap:'Honor',s:wave(300,1920,12,7,70)}
+];
+const T=[['Dynamic Programming',92],['Arrays & Hashing',88],['Graphs',78],['Strings',72],['Binary Search',69],['Trees',64],['Greedy',60],['Math & Number Theory',55]];
+const B=[['200+ Day Streak','Streak ≥ 200'],['500+ Solved','Total ≥ 500'],['1000+ Solved','Total ≥ 1000'],['CF Pupil','Codeforces 1200+'],['Multi-Platform','5+ linked'],['Open Source','GitHub 10+ repos']];
+/* -------------------------------------------------------------------- */
+const $=id=>document.getElementById(id),f=n=>n.toLocaleString('en-US');
+const total=P.reduce((a,p)=>a+p.n,0);
+$('pc').textContent=P.length+' connected';
+$('stats').innerHTML=[[f(total),'Total Solved','#13d4f1'],['228','Max Streak','#f97316'],['147','Current Streak','#f97316'],['#5,016','Global Rank','#f59e0b'],[P.length,'Platforms','#a855f7']]
+ .map(([v,l,c])=>`<div class="stat"><b style="color:${c}">${v}</b><span>${l}</span></div>`).join('');
+
+function chart(p){
+  const W=400,H=96,m=6,mn=Math.min(...p.s),mx=Math.max(...p.s),r=mx-mn||1;
+  const pts=p.s.map((v,i)=>[m+i*(W-2*m)/(p.s.length-1),H-m-(v-mn)/r*(H-2*m)]);
+  const line=pts.map(q=>q.join(',')).join(' ');
+  const id='g'+p.k.replace(/\W/g,'');
+  return `<svg class="ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${p.k} ${p.cap}">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.c}" stop-opacity=".35"/><stop offset="1" stop-color="${p.c}" stop-opacity="0"/></linearGradient></defs>
+  <polygon points="${m},${H} ${line} ${W-m},${H}" fill="url(#${id})"/>
+  <polyline points="${line}" fill="none" stroke="${p.c}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+  <circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="3.5" fill="${p.c}"/></svg>`;
+}
+function plats(sel){
+  $('plats').innerHTML=P.filter(p=>sel==='all'||p.k===sel).map(p=>`
+  <article class="pb" style="--c:${p.c}">
+    <header><b><i></i>${p.k}</b><a href="#">@${p.h} ↗</a></header>
+    <div class="cells">${p.cells.map(c=>`<div class="cell"><small>${c[0]}</small><b>${c[1]}</b><em>${c[2]}</em></div>`).join('')}</div>
+    <div class="cap"><span>${p.cap}</span><span class="mono">${f(Math.max(...p.s))} peak</span></div>
+    ${chart(p)}
+  </article>`).join('');
+}
+$('chips').innerHTML=['all',...P.map(p=>p.k)].map(k=>{
+  const p=P.find(x=>x.k===k);
+  return `<button class="chip${k==='all'?' on':''}" data-k="${k}">${p?`<i style="background:${p.c}"></i>`:''}${k==='all'?'All platforms':k}</button>`}).join('');
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
+  document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));plats(b.dataset.k)};
+plats('all');
+
+/* heatmap (seeded demo data) */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const days=371,start=new Date();start.setDate(start.getDate()-days+1);start.setDate(start.getDate()-start.getDay());
+let h='',sum=0;
+for(let i=0;i<days;i++){const d=new Date(start);d.setDate(d.getDate()+i);
+  const r=rnd(),c=r<.28?0:Math.floor(rnd()*(r>.93?12:6))+1;sum+=c;
+  const l=c===0?0:c<3?1:c<5?2:c<8?3:4;
+  h+=`<i data-l="${l}" title="${d.toDateString()}: ${c} submissions"></i>`}
+$('hm').innerHTML=h;$('hmsum').textContent=f(sum)+' submissions';
+
+$('topics').innerHTML=T.map(([n,v])=>`<div class="topic"><div><span>${n}</span><span class="mono">${v}%</span></div><div class="bar"><span style="width:${v}%"></span></div></div>`).join('');
+$('badges').innerHTML=B.map(([n,d])=>`<div class="bd"><s>★</s><b>${n}</b><small>${d}</small></div>`).join('');
+
+$('share').onclick=async e=>{const b=e.currentTarget;
+  try{await navigator.clipboard.writeText(location.href);b.textContent='✓ Link copied'}catch{b.textContent='Copy the URL from the address bar'}
+  setTimeout(()=>b.textContent='🔗 Share Portfolio',2000)};
+</script>
+</body>
+</html>

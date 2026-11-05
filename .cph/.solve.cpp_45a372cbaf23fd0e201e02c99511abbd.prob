@@ -1,0 +1,1 @@
+{"name":"Local: solve","url":"d:\\vs_file\\Generate-and-Boost-Coder-s-Portfolio\\solve.cpp","tests":[{"id":1793545263201,"input":"1\n3\n1 3\n3 1\n5 4\n","output":"5\n2\n2\n0\n"}],"interactive":false,"memoryLimit":1024,"timeLimit":3000,"srcPath":"d:\\vs_file\\Generate-and-Boost-Coder-s-Portfolio\\solve.cpp","group":"local","local":true}

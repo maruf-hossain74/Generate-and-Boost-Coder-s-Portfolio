@@ -47,7 +47,7 @@
 
 ### 1.1 Purpose
 
-This Software Requirements Specification (SRS) document defines the complete functional and non-functional requirements for **"Generate and Boost Coder's Portfolio"** (branded as **CodeFolio**), a MERN-stack web application that aggregates competitive programming and developer performance data across multiple coding platforms into a single unified portfolio dashboard.
+This Software Requirements Specification (SRS) document defines the complete functional and non-functional requirements for **"Generate and Boost Coder's Portfolio"** (branded as **CPFolio**), a MERN-stack web application that aggregates competitive programming and developer performance data across multiple coding platforms into a single unified portfolio dashboard.
 
 Many coders practice on platforms like LeetCode, CodeChef, Codeforces, and GeeksforGeeks, but their achievements are scattered across multiple websites. Recruiters must check each platform separately, which is time-consuming. Additionally, many programmers do not have web development skills or time to build and maintain a professional portfolio. This system solves that problem by providing a centralized, recruiter-friendly portfolio.
 
@@ -55,7 +55,7 @@ The intended audience includes the development team, the project supervisor (Dr.
 
 ### 1.2 Scope
 
-The **"Generate and Boost Coder's Portfolio"** (CodeFolio) application allows competitive programmers and software developers to:
+The **"Generate and Boost Coder's Portfolio"** (CPFolio) application allows competitive programmers and software developers to:
 
 - Connect multiple coding platforms (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksForGeeks, GitHub)
 - View consolidated performance metrics in a single dashboard
@@ -99,7 +99,7 @@ The system is scoped as a **MERN-stack single-page application (SPA)** with a da
 
 ### 2.1 Product Perspective
 
-CodeFolio is a **new, self-contained web application**. It does not replace any existing system but instead **aggregates data** from existing third-party coding platforms. The system acts as a **unified frontend** that:
+CPFolio is a **new, self-contained web application**. It does not replace any existing system but instead **aggregates data** from existing third-party coding platforms. The system acts as a **unified frontend** that:
 
 - Uses public APIs or scraping mechanisms to pull user stats from connected platforms
 - Stores user profile data and aggregated metrics locally
@@ -107,7 +107,7 @@ CodeFolio is a **new, self-contained web application**. It does not replace any 
 
 ### 2.2 Product Functions
 
-The major functions of **CodeFolio** are aligned with the project's specific aims:
+The major functions of **CPFolio** are aligned with the project's specific aims:
 
 1. **User Authentication** — Sign Up / Sign In with email or OAuth (Google, GitHub)
 2. **Platform Integration** — Link accounts from LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksForGeeks, GitHub and aggregate data into one dashboard
@@ -221,7 +221,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 #### FR-05: Portfolio Page (Public Profile)
 | ID | Requirement |
 |----|-------------|
-| FR-05.1 | The portfolio page header shall show the CodeFolio logo and navigation (Portfolios, Sign In) |
+| FR-05.1 | The portfolio page header shall show the CPFolio logo and navigation (Portfolios, Sign In) |
 | FR-05.2 | The portfolio shall display a profile hero: avatar, name, handle, bio, and badge tags |
 | FR-05.3 | The portfolio shall display a two-tier stats section: |
 | | - **Row 1 (global):** Total Problems Solved, Max Streak, Current Streak, Global Rank, Platforms Connected |
@@ -269,7 +269,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 |----|-------------|
 | FR-09.1 | The settings page shall have **tab navigation**: Basic Info, Profile Details, Platforms, Account |
 | FR-09.2 | The Account tab (default active) shall display an "Accounts" panel |
-| FR-09.3 | The Account panel shall show **Account Information**: CodeFolio ID (editable), Email |
+| FR-09.3 | The Account panel shall show **Account Information**: CPFolio ID (editable), Email |
 | FR-09.4 | The Account panel shall provide an **Update Password** section with fields: Original Password, New Password, Confirm Password |
 | FR-09.5 | The Account panel shall have action buttons: **Delete** (red) and **Save** (green). The Profile Details tab shall include a Save button that persists badge selections and social links |
 | FR-09.6 | The system shall persist the user's selected badge tags (badges array) and display them on the portfolio page |
@@ -277,7 +277,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 #### FR-10: Landing Page (Public Homepage)
 | ID | Requirement |
 |----|-------------|
-| FR-10.1 | The homepage shall have a **fixed navbar** with: CodeFolio logo, nav links (Features, Leaderboard, Pricing, Blog), CTA buttons (Sign In, Get Started) |
+| FR-10.1 | The homepage shall have a **fixed navbar** with: CPFolio logo, nav links (Features, Leaderboard, Pricing, Blog), CTA buttons (Sign In, Get Started) |
 | FR-10.2 | The navbar logo shall have a gradient background and "Build Your Digital Portfolio" tagline |
 | FR-10.3 | The **Hero section** shall include: a "Your Coding Career, Supercharged" pill badge, headline "One Dashboard for Your Entire Coding Journey", subtext, and two CTAs ("Generate My Portfolio", "Watch Demo") |
 | FR-10.4 | The Hero section shall include a **stats row**: 50,000+ Active Coders, 8 Platforms Integrated, 2.4M+ Submissions Tracked |
@@ -365,7 +365,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 ```
 ┌─────────────────────────────────────────────┐
 │   Navbar (Fixed, glass-panel, blur)         │
-│   CF Logo + "CODEFOLIO" + tagline           │
+│   CF Logo + "CPFOLIO" + tagline           │
 │   [Features] [Leaderboard] [Pricing] [Blog] │
 │   [Sign In] [Get Started]                   │
 ├─────────────────────────────────────────────┤
@@ -406,7 +406,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │            Contests                         │
 │   Company: About, Blog, Careers, Privacy    │
 │   "Meet us": Supervisor + Developer cards   │
-│   Copyright © 2026 CodeFolio                │
+│   Copyright © 2026 CPFolio                │
 └─────────────────────────────────────────────┘
 ```
 
@@ -416,9 +416,9 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 ┌──────────────────────────────┬──────────────────────────────┐
 │  Left Panel (50%)            │  Right Panel (50%)           │
 │                              │                              │
-│  CF Logo + "CODEFOLIO"      │  Card:                        │
+│  CF Logo + "CPFOLIO"      │  Card:                        │
 │  + tagline                   │  "Welcome back"              │
-│                              │  "Sign in to your CodeFolio  │
+│                              │  "Sign in to your CPFolio  │
 │  H1: "Your entire coding     │   account"                   │
 │       journey, unified."     │                              │
 │  Subtext (join 500+ devs…)   │  [GitHub] [Google] OAuth     │
@@ -427,8 +427,8 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │  Codeforces, HackerRank,     │  Password input (with lock   │
 │  CodeChef, AtCoder           │   icon + eye toggle)         │
 │                              │  [Forgot password?]          │
-│  Testimonial card:           │  [Sign In to CodeFolio]      │
-│  "CodeFolio helped me..."    │                              │
+│  Testimonial card:           │  [Sign In to CPFolio]      │
+│  "CPFolio helped me..."    │                              │
 │  Alex Rabbi - SDE @ Samsung  │  "Don't have an account?     │
 │                              │   Create one free ->"        │
 │                              │                              │
@@ -601,7 +601,7 @@ The major functions of **CodeFolio** are aligned with the project's specific aim
 │              │  Panel: "Accounts"                           │
 │              │  ─────────────────────────────────────       │
 │              │  Account Information:                        │
-│              │  CodeFolio Id: [Maruf_Hossain____] [Edit]   │
+│              │  CPFolio Id: [Maruf_Hossain____] [Edit]   │
 │              │  Email:       [maruf...@gmail.com]          │
 │              │                                              │
 │              │  Update Password:                            │
@@ -711,7 +711,7 @@ users {
   _id: ObjectId
   email:           String (unique, required, indexed)
   passwordHash:    String (bcrypt, required)
-  codefolioId:     String (unique, display name)
+  cpfolioId:     String (unique, display name)
   displayName:     String
   avatar:          String (URL)
   bio:             String
@@ -836,9 +836,9 @@ leaderboardCache {
 | POST | `/api/auth/forgot-password` | No | Send password reset email |
 | POST | `/api/auth/reset-password` | No | Reset password with token |
 | GET | `/api/auth/me` | Yes | Get current authenticated user |
-| PUT | `/api/user/profile` | Yes | Update profile (name, bio, codefolioId, avatar) |
-| GET | `/api/user/portfolio/:codefolioId` | No | Get public portfolio data |
-| GET | `/api/user/export/portfolio/:codefolioId` | No | Export portfolio as PDF |
+| PUT | `/api/user/profile` | Yes | Update profile (name, bio, cpfolioId, avatar) |
+| GET | `/api/user/portfolio/:cpfolioId` | No | Get public portfolio data |
+| GET | `/api/user/export/portfolio/:cpfolioId` | No | Export portfolio as PDF |
 | GET | `/api/platforms` | Yes | List connected platforms for current user |
 | POST | `/api/platforms/connect` | Yes | Connect a platform handle |
 | PUT | `/api/platforms/sync` | Yes | Trigger data sync for all platforms |

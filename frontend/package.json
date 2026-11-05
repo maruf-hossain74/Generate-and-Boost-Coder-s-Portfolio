@@ -1,16 +1,17 @@
 {
-  "name": "codefolio-client",
+  "name": "cpfolio-client",
   "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.0.0",
-    "@tailwindcss/vite": "^4.3.3",
+    "@cpfolio/shared-types": "file:../packages/shared-types",
     "@tanstack/react-query": "^5.28.0",
     "axios": "^1.7.0",
     "html2canvas": "^1.4.1",
@@ -23,8 +24,12 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.0",
     "tailwindcss": "^4.3.0",
+    "typescript": "^7.0.2",
     "vite": "^5.4.0"
   }
 }

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maruf Hossain · CPFolio</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#090d14;--p:#0f1623;--p2:#141c2c;--ln:rgba(255,255,255,.07);--tx:#e8edf7;--mu:#8f9bb3;--cy:#13d4f1;--gd:#f59e0b;--gr:#10b981;--rd:#f43f5e}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;border-bottom:1px solid var(--ln)}
+.logo{font-weight:800;font-size:16px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.logo b{width:26px;height:26px;border-radius:8px;background:var(--cy);color:#04141a;display:grid;place-items:center;font-size:12px}
+.top span{color:var(--mu);font-size:13px}
+.btn{border:1px solid var(--ln);background:var(--p2);color:var(--tx);font:600 13px Inter;padding:9px 14px;border-radius:9px;cursor:pointer}
+.btn.pri{background:var(--cy);border-color:var(--cy);color:#04141a}
+.btn:hover{filter:brightness(1.15)}
+.shell{display:grid;grid-template-columns:300px 1fr;gap:36px;max-width:1280px;margin:0 auto;padding:28px}
+aside{position:sticky;top:20px;align-self:start}
+.av{width:84px;height:84px;border-radius:24px;background:conic-gradient(from 200deg,#13d4f1,#a855f7,#f97316,#13d4f1);display:grid;place-items:center;margin-bottom:16px}
+.av i{font:800 28px Inter;font-style:normal;width:76px;height:76px;border-radius:21px;background:var(--bg);display:grid;place-items:center}
+h1{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+.hd{color:var(--cy);font-size:13px;margin:4px 0 12px}
+.bio{color:#b4bfd4;margin-bottom:14px}
+.tg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.tg span{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--p2);border:1px solid var(--ln)}
+.acts{display:flex;gap:8px;margin-bottom:22px}
+.acts .btn{flex:1}
+h3{font-size:13px;font-weight:600;color:var(--mu);margin:0 0 8px}
+.lk a{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--ln);font-size:13px}
+.lk i{width:8px;height:8px;border-radius:50%;flex:none}
+.lk span{margin-left:auto;color:var(--mu);font-size:12px}
+.bds{display:flex;flex-wrap:wrap;gap:7px;margin-top:20px}
+.bds div{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;border-radius:8px;background:rgba(245,158,11,.1);color:#fcd34d;border:1px solid rgba(245,158,11,.25)}
+main{min-width:0}
+.kpi{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;border:1px solid var(--ln);border-radius:16px;background:var(--p);margin-bottom:34px}
+.kpi div{padding:18px 20px;border-left:1px solid var(--ln)}
+.kpi div:first-child{border:0;background:linear-gradient(160deg,rgba(19,212,241,.1),transparent 70%);border-radius:16px 0 0 16px}
+.kpi b{display:block;font:700 30px 'JetBrains Mono',monospace;line-height:1.2}
+.kpi small{display:block;color:var(--mu);font-size:12px}
+.kpi em{font-style:normal;font-size:12px;color:var(--gr)}
+section{margin-bottom:38px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px;gap:12px}
+.sh h2{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.sh p{color:var(--mu);font-size:13px}
+.row2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center}
+.stk{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin:8px 0 10px}
+.stk i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mu);margin-bottom:22px}
+.leg b{color:var(--tx);font-weight:600}
+.leg u{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;text-decoration:none}
+.tw{overflow-x:auto;border:1px solid var(--ln);border-radius:16px;background:var(--p)}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-weight:500;color:var(--mu);font-size:12px;text-align:left;padding:11px 14px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--ln);white-space:nowrap}
+tr:last-child td{border:0}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.on{background:var(--p2)}
+tbody tr.on td:first-child{box-shadow:inset 3px 0 var(--c)}
+.pn{display:flex;align-items:center;gap:9px;font-weight:600}
+.pn i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.mx{color:var(--mu);font-size:12px}
+.dt{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0;margin-top:14px;border:1px solid var(--ln);border-radius:16px;background:var(--p);overflow:hidden}
+.dt>div{padding:20px}
+.dt>div+div{border-left:1px solid var(--ln)}
+.dh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.dh b{font-size:17px}
+.dh span{color:var(--mu);font-size:12px}
+.ch{width:100%;height:auto;display:block}
+.ch text{fill:var(--mu);font:10px 'JetBrains Mono',monospace}
+.ct li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--ln);font-size:13px}
+.ct li:first-child{border:0}
+.ct small{display:block;color:var(--mu);font-size:11px}
+.up{color:var(--gr)}.dn{color:var(--rd)}
+.hw{border:1px solid var(--ln);border-radius:16px;background:var(--p);padding:20px;overflow-x:auto}
+.hmw{position:relative;padding:18px 0 0 26px;width:max-content}
+.ml{position:absolute;top:0;left:26px;height:14px;font-size:11px;color:var(--mu)}
+.ml span{position:absolute}
+.wl{position:absolute;left:0;top:18px;display:grid;grid-template-rows:repeat(7,11px);gap:3px;font-size:9px;color:var(--mu);line-height:11px}
+.hm{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,11px);gap:3px}
+.hm i{width:11px;height:11px;border-radius:3px;background:#172033}
+.hm i[data-l="1"]{background:#0b4150}.hm i[data-l="2"]{background:#0b6f84}.hm i[data-l="3"]{background:#10a8c2}.hm i[data-l="4"]{background:#4ff0ff}
+.hs{display:flex;gap:30px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--ln)}
+.hs b{display:block;font:700 20px 'JetBrains Mono',monospace}
+.hs small{color:var(--mu);font-size:12px}
+footer{border-top:1px solid var(--ln);padding:22px 28px;color:var(--mu);font-size:12px;text-align:center}
+@media(max-width:980px){.shell{grid-template-columns:1fr}aside{position:static}.kpi{grid-template-columns:repeat(2,1fr)}.kpi div:nth-child(odd){border-left:0}.kpi div:first-child{grid-column:1/-1;border-radius:16px 16px 0 0}.row2,.dt{grid-template-columns:1fr}.dt>div+div{border-left:0;border-top:1px solid var(--ln)}.top span{display:none}}
+@media print{.acts,.top .btn{display:none}aside{position:static}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"><b>CP</b>CPFolio</div>
+  <span>cpfolio.app/portfolio/maruf_codes</span>
+  <a class="btn" href="#">Sign in</a>
+</div>
+
+<div class="shell">
+<aside>
+  <div class="av"><i>MH</i></div>
+  <h1>Maruf<br>Hossain</h1>
+  <div class="hd m">@maruf_codes</div>
+  <p class="bio">CSE student at JKKNIU. I solve graph and DP problems for fun and build full-stack products for a living. Open to internships in 2027.</p>
+  <div class="tg"><span>Competitive Programmer</span><span>Open Source</span><span>Web Developer</span></div>
+  <div class="acts"><button class="btn" id="share">Copy link</button><button class="btn pri" onclick="print()">Export PDF</button></div>
+  <h3>Linked profiles</h3>
+  <div class="lk" id="lk"></div>
+  <div class="bds" id="bds"></div>
+</aside>
+
+<main>
+  <div class="kpi" id="kpi"></div>
+
+  <section>
+    <div class="sh"><h2>Skill profile</h2><p>Where the solving happens</p></div>
+    <div class="row2">
+      <svg class="ch" id="radar" viewBox="0 0 420 340" role="img" aria-label="Topic mastery radar chart"></svg>
+      <div>
+        <h3>Difficulty split</h3>
+        <div class="stk" id="dif"></div><div class="leg" id="difl"></div>
+        <h3>Solved by platform</h3>
+        <div class="stk" id="byp"></div><div class="leg" id="bypl"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sh"><h2>Platforms</h2><p>Select a row for rating history and recent results</p></div>
+    <div class="tw"><table>
+      <thead><tr><th>Platform</th><th>Solved</th><th>Rating</th><th>Peak</th><th>Standing</th><th>Streak</th><th>Last 12 months</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+    <div class="dt" id="dt"></div>
+  </section>
+
+  <section>
+    <div class="sh"><h2>Activity</h2><p>Submissions across all platforms</p></div>
+    <div class="hw">
+      <div class="hmw" id="hmw"><div class="ml" id="ml"></div><div class="wl"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div><div class="hm" id="hm"></div></div>
+      <svg class="ch" id="mb" viewBox="0 0 700 90" style="margin-top:18px;min-width:520px" role="img" aria-label="Submissions per month"></svg>
+      <div class="hs" id="hs"></div>
+    </div>
+  </section>
+</main>
+</div>
+<footer>Generated with CPFolio · Generate and Boost Coder's Portfolio · 2026</footer>
+
+<script>
+/* DEMO DATA — replace with GET /api/user/portfolio/:cpfolioId */
+const wave=(a,b,n,s,amp)=>Array.from({length:n},(_,i)=>Math.round(a+(b-a)*i/(n-1)+Math.sin(i*1.9+s)*amp*(1-i/(n*1.3))));
+const P=[
+{k:'LeetCode',c:'#f97316',h:'maruf_lc',n:1284,r:2031,x:2100,st:'Top 2.1% globally',s:147,bs:203,rt:'Contest rating',h12:wave(1500,2031,18,1,70),lt:'Recent contests',l:[['Weekly 418','#1,204',+38],['Biweekly 142','#2,310',+12],['Weekly 417','#3,980',-21],['Weekly 416','#1,877',+27]]},
+{k:'Codeforces',c:'#4f8cff',h:'maruf_cf',n:1347,r:1303,x:1409,st:'Pupil · rank 41,2xx',s:64,bs:91,rt:'Contest rating',h12:wave(900,1303,22,2,90),lt:'Recent contests',l:[['Round 927 (Div. 2)','#2,140',+46],['Round 924 (Div. 2)','#3,011',-18],['Edu Round 163','#1,502',+31],['Round 921 (Div. 2)','#4,230',-9]]},
+{k:'CodeChef',c:'#a855f7',h:'maruf_cc',n:318,r:1742,x:1801,st:'4★ · rank 3,1xx',s:21,bs:48,rt:'Contest rating',h12:wave(1300,1742,14,3,60),lt:'Recent contests',l:[['Starters 150','#412',+22],['Starters 148','#690',+9],['Starters 146','#1,120',-14]]},
+{k:'AtCoder',c:'#ef4444',h:'maruf_ac',n:196,r:1012,x:1088,st:'Green · rank 9,8xx',s:9,bs:22,rt:'Contest rating',h12:wave(600,1012,12,4,55),lt:'Recent contests',l:[['ABC 340','#2,540',+41],['ABC 338','#3,102',-12],['ARC 172','#1,408',+30]]},
+{k:'HackerRank',c:'#22c55e',h:'maruf_hr',n:241,r:2450,x:2450,st:'5★ Problem Solving',s:15,bs:40,rt:'Points',h12:wave(200,2450,14,5,60),lt:'Badges',l:[['Problem Solving','5★ · Gold',0],['Python','5★ · Gold',0],['SQL','4★ · Silver',0]]},
+{k:'GeeksforGeeks',c:'#14b8a6',h:'maruf_gfg',n:538,r:2914,x:2914,st:'Institute rank #3',s:33,bs:120,rt:'Coding score',h12:wave(900,2914,16,6,80),lt:'Milestones',l:[['POTD streak','120 days',0],['Courses done','3',0],['Contributions','7 articles',0]]},
+{k:'GitHub',c:'#cbd5e1',h:'maruf-codes',n:0,r:0,x:0,st:'186 stars earned',s:28,bs:77,rt:'Contributions / month',h12:[22,31,18,45,60,38,52,71,64,49,83,96],lt:'Top repositories',l:[['cpfolio','★ 74 · TypeScript',0],['algo-notes','★ 52 · C++',0],['jkkniu-portal','★ 31 · JavaScript',0]]},
+{k:'Codewars',c:'#ec4899',h:'maruf_cw',n:148,r:1920,x:1920,st:'4 kyu',s:12,bs:30,rt:'Honor',h12:wave(300,1920,12,7,70),lt:'Highlights',l:[['Kata completed','148',0],['Languages','JS · Python · C++',0],['Honor rank','#18,4xx',0]]}
+];
+const T=[['Dynamic Programming',92,'512 solved'],['Arrays & Hashing',88,'640'],['Graphs',78,'401'],['Strings',72,'366'],['Binary Search',69,'240'],['Trees',64,'229'],['Greedy',60,'318'],['Number Theory',55,'187']];
+const D=[['Easy',1520,'#34d399'],['Medium',1960,'#fbbf24'],['Hard',592,'#f43f5e']];
+const B=['200+ Day Streak','1000+ Solved','Codeforces Pupil','5 Platforms Linked'];
+/* ---------------------------------------------------- */
+const $=i=>document.getElementById(i),f=n=>n.toLocaleString('en-US'),N=(t,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const tot=P.reduce((a,p)=>a+p.n,0),rated=P.filter(p=>['LeetCode','Codeforces','CodeChef','AtCoder'].includes(p.k));
+const pts=Math.round(.5*rated.reduce((a,p)=>a+p.r,0)/rated.length+.25*tot+.25*228);
+$('kpi').innerHTML=[['Earned points',f(pts),'0.5·avg rating + 0.25·solved + 0.25·max streak',''],['Problems solved',f(tot),'this week','+23'],['Current streak','147d','best 228d',''],['Global rank','#312','top 1.6% of 20k coders',''],['Platforms',P.length,'all synced 12 min ago','']]
+ .map(([l,v,s,d])=>`<div><small>${l}</small><b>${v}</b>${d?`<em>${d} </em>`:''}<small style="display:inline">${s}</small></div>`).join('');
+$('lk').innerHTML=P.map(p=>`<a href="#"><i style="background:${p.c}"></i>${p.k}<span class="m">@${p.h}</span></a>`).join('');
+$('bds').innerHTML=B.map(b=>`<div>★ ${b}</div>`).join('');
+
+/* radar */
+(()=>{const s=$('radar'),cx=210,cy=170,R=118,n=T.length,pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*R*v/100,cy+Math.sin(a)*R*v/100]};
+ [25,50,75,100].forEach(g=>s.append(N('polygon',{points:T.map((_,i)=>pt(i,g).join(',')).join(' '),fill:'none',stroke:'rgba(255,255,255,.08)'})));
+ T.forEach((_,i)=>s.append(N('line',{x1:cx,y1:cy,x2:pt(i,100)[0],y2:pt(i,100)[1],stroke:'rgba(255,255,255,.06)'})));
+ s.append(N('polygon',{points:T.map((t,i)=>pt(i,t[1]).join(',')).join(' '),fill:'rgba(19,212,241,.22)',stroke:'#13d4f1','stroke-width':2,'stroke-linejoin':'round'}));
+ T.forEach((t,i)=>{const[x,y]=pt(i,t[1]);s.append(N('circle',{cx:x,cy:y,r:3.5,fill:'#13d4f1'}));
+  const[lx,ly]=pt(i,128),a=lx<cx-8?'end':lx>cx+8?'start':'middle',tx=N('text',{x:lx,y:ly,'text-anchor':a,style:'fill:#e8edf7;font:600 11px Inter'});tx.textContent=t[0];s.append(tx);
+  const t2=N('text',{x:lx,y:ly+13,'text-anchor':a});t2.textContent=t[1]+'% · '+t[2];s.append(t2)})})();
+
+/* stacked bars */
+const stack=(id,lid,rows)=>{const sum=rows.reduce((a,r)=>a+r[1],0);
+ $(id).innerHTML=rows.map(r=>`<i style="width:${r[1]/sum*100}%;background:${r[2]}" title="${r[0]}: ${f(r[1])}"></i>`).join('');
+ $(lid).innerHTML=rows.map(r=>`<span><u style="background:${r[2]}"></u>${r[0]} <b class="m">${f(r[1])}</b></span>`).join('')};
+stack('dif','difl',D);stack('byp','bypl',P.filter(p=>p.n).map(p=>[p.k,p.n,p.c]));
+
+/* sparkline + big chart */
+const spark=p=>{const w=96,h=26,mn=Math.min(...p.h12),r=Math.max(...p.h12)-mn||1,q=p.h12.map((v,i)=>[i*w/(p.h12.length-1),h-2-(v-mn)/r*(h-4)].map(x=>x.toFixed(1)).join(',')).join(' ');
+ return `<svg width="${w}" height="${h}"><polyline points="${q}" fill="none" stroke="${p.c}" stroke-width="1.8" stroke-linejoin="round"/></svg>`};
+$('tb').innerHTML=P.map((p,i)=>`<tr data-i="${i}" style="--c:${p.c}" tabindex="0"><td><div class="pn"><i></i>${p.k}</div></td><td class="m">${p.n?f(p.n):'—'}</td><td class="m">${p.r?f(p.r):'—'}</td><td class="m mx">${p.x?f(p.x):'—'}</td><td>${p.st}</td><td class="m">${p.s}d <span class="mx">/ ${p.bs}d</span></td><td>${spark(p)}</td></tr>`).join('');
+function big(p){const W=600,H=210,L=40,B=24,T0=12,R=14,v=p.h12,mn=Math.min(...v),mx=Math.max(...v),pd=(mx-mn)*.12||1,lo=mn-pd,hi=mx+pd,
+ X=i=>L+i*(W-L-R)/(v.length-1),Y=x=>T0+(hi-x)/(hi-lo)*(H-T0-B),line=v.map((a,i)=>X(i).toFixed(1)+','+Y(a).toFixed(1)).join(' '),pk=v.indexOf(mx);
+ let g='';for(let k=0;k<4;k++){const val=lo+(hi-lo)*k/3,y=Y(val);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.07)"/><text x="${L-6}" y="${y+3}" text-anchor="end">${f(Math.round(val))}</text>`}
+ const now=new Date(),lab=[0,Math.floor(v.length/2),v.length-1].map(i=>{const d=new Date(now);d.setMonth(d.getMonth()-(v.length-1-i));return`<text x="${X(i)}" y="${H-6}" text-anchor="${i?i==v.length-1?'end':'middle':'start'}">${d.toLocaleString('en',{month:'short',year:'2-digit'})}</text>`}).join('');
+ return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${p.k} ${p.rt}"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.c}" stop-opacity=".3"/><stop offset="1" stop-color="${p.c}" stop-opacity="0"/></linearGradient></defs>${g}${lab}
+ <polygon points="${L},${H-B} ${line} ${W-R},${H-B}" fill="url(#bg)"/><polyline points="${line}" fill="none" stroke="${p.c}" stroke-width="2.4" stroke-linejoin="round"/>
+ <circle cx="${X(pk)}" cy="${Y(mx)}" r="4" fill="${p.c}" stroke="#0f1623" stroke-width="2"/><text x="${X(pk)}" y="${Y(mx)-9}" text-anchor="middle" style="fill:#e8edf7;font-weight:700">peak ${f(mx)}</text>
+ <circle cx="${X(v.length-1)}" cy="${Y(v.at(-1))}" r="4" fill="${p.c}"/></svg>`}
+function show(i){const p=P[i];document.querySelectorAll('#tb tr').forEach((r,j)=>r.classList.toggle('on',j==i));
+ $('dt').innerHTML=`<div><div class="dh"><b style="color:${p.c}">${p.k}</b><span>${p.rt} · last 12 months</span></div>${big(p)}</div>
+ <div><div class="dh"><b>${p.lt}</b></div><ul class="ct">${p.l.map(([a,b,d])=>`<li><span>${a}<small>${b}</small></span>${d?`<b class="m ${d>0?'up':'dn'}">${d>0?'+':''}${d}</b>`:''}</li>`).join('')}</ul></div>`}
+$('tb').onclick=e=>{const r=e.target.closest('tr');if(r)show(r.dataset.i)};
+$('tb').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.i)show(e.target.dataset.i)};show(1);
+
+/* heatmap */
+let sd=11;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647,days=371,st=new Date();st.setDate(st.getDate()-days+1);st.setDate(st.getDate()-st.getDay());
+let h='',sum=0,act=0,best=0,run=0,ml='',lastM=-1;const mon={};
+for(let i=0;i<days;i++){const d=new Date(st);d.setDate(st.getDate()+i);if(d>new Date())break;
+ const r=rn(),c=r<.25?0:Math.floor(rn()*(r>.93?12:6))+1,l=!c?0:c<3?1:c<5?2:c<8?3:4;sum+=c;if(c){act++;run++;best=Math.max(best,run)}else run=0;
+ const key=d.toLocaleString('en',{month:'short'});mon[key]=(mon[key]||0)+c;
+ if(d.getDate()<=7&&d.getDay()===0&&d.getMonth()!==lastM){lastM=d.getMonth();ml+=`<span style="left:${Math.floor(i/7)*14}px">${key}</span>`}
+ h+=`<i data-l="${l}" title="${d.toDateString()}: ${c} submissions"></i>`}
+$('hm').innerHTML=h;$('ml').innerHTML=ml;
+$('hs').innerHTML=[[f(sum),'submissions in 12 months'],[act,'active days'],[best+'d','longest run'],[(sum/act).toFixed(1),'per active day']].map(([v,l])=>`<div><b>${v}</b><small>${l}</small></div>`).join('');
+(()=>{const s=$('mb'),e=Object.entries(mon),mx=Math.max(...e.map(x=>x[1])),bw=700/e.length;
+ e.forEach(([k,v],i)=>{const hh=v/mx*58;s.append(N('rect',{x:i*bw+6,y:70-hh,width:bw-12,height:hh,rx:4,fill:'#13d4f1',opacity:.35+.65*v/mx}));
+ const t=N('text',{x:i*bw+bw/2,y:84,'text-anchor':'middle'});t.textContent=k;s.append(t);
+ const t2=N('text',{x:i*bw+bw/2,y:70-hh-4,'text-anchor':'middle'});t2.textContent=v;s.append(t2)})})();
+
+$('share').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(location.href);b.textContent='Link copied'}catch{b.textContent='Copy from address bar'}setTimeout(()=>b.textContent='Copy link',2000)};
+</script>
+</body>
+</html>

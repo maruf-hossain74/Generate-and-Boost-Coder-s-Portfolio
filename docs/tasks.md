@@ -1,4 +1,4 @@
-# Task Phases — Generate and Boost Coder's Portfolio (CodeFolio)
+# Task Phases — Generate and Boost Coder's Portfolio (CPFolio)
 
 ## MERN Stack · 15 Phases
 
@@ -31,7 +31,7 @@
 
 ### Steps
 1. Create `/server/config/db.js` — Mongoose connection using `MONGO_URI`
-2. Create `/server/models/User.js` — Schema: email, passwordHash, codefolioId, displayName, avatar, bio, badges[], role, provider, providerId, timestamps
+2. Create `/server/models/User.js` — Schema: email, passwordHash, cpfolioId, displayName, avatar, bio, badges[], role, provider, providerId, timestamps
 3. Create `/server/models/PlatformConnection.js` — Schema: userId (ref), platform (enum), handle, profileUrl, isConnected, lastSyncedAt
 4. Create `/server/models/UserStats.js` — Schema: userId (ref, unique), totalSolved, maxCfRating, currentCfRating, dayStreak, bestStreak, globalRank, platformsConnected
 5. Create `/server/middleware/auth.js` — JWT verification middleware (extracts `req.user` from token)
@@ -58,10 +58,10 @@
 
 ### Steps
 1. Create `/server/routes/user.js`:
-   - `PUT /api/user/profile` — update displayName, bio, codefolioId, avatar. Validate codefolioId uniqueness.
+   - `PUT /api/user/profile` — update displayName, bio, cpfolioId, avatar. Validate cpfolioId uniqueness.
    - `PUT /api/user/password` — require oldPassword, verify, hash new, save
    - `DELETE /api/user/account` — delete user + cascade delete PlatformConnection + UserStats + DailySubmissions + Reminders
-   - `GET /api/user/portfolio/:codefolioId` — **public** route; fetch user + stats + platform connections (handle only, no tokens)
+   - `GET /api/user/portfolio/:cpfolioId` — **public** route; fetch user + stats + platform connections (handle only, no tokens)
 2. Create `/server/routes/platforms.js`:
    - `GET /api/platforms` — list connected platforms for current user
    - `POST /api/platforms/connect` — body: { platform, handle }. Validate handle exists via a quick API check. Create/update PlatformConnection. Update `platformsConnected` count in UserStats.
@@ -121,7 +121,7 @@
    - Remove past contests
 5. Create `/server/routes/leaderboard.js`:
    - `GET /api/leaderboard?page&limit` — aggregate UserStats sorted by totalSolved descending. Assign rank, compute rankChange from previous cache, return with pagination metadata
-   - `GET /api/leaderboard/search?q=` — text search on displayName/codefolioId
+   - `GET /api/leaderboard/search?q=` — text search on displayName/cpfolioId
    - `GET /api/leaderboard/platform/:platform` — filter by platform-specific rating
 6. Create `/server/routes/contests.js`:
    - `GET /api/contests/upcoming` — return contests where startTime > now, sorted ascending
@@ -144,7 +144,7 @@
 
 ### Steps
 1. Configure React Router in `App.js`:
-   - Public routes: `/` (Landing), `/login`, `/portfolio/:codefolioId`
+   - Public routes: `/` (Landing), `/login`, `/portfolio/:cpfolioId`
    - Protected routes (wrap in `<ProtectedRoute>`): `/dashboard`, `/portfolio`, `/leaderboard`, `/contests`, `/platforms`, `/settings`
 2. Create `/client/src/context/AuthContext.js`:
    - Store user, token, isAuthenticated
@@ -176,12 +176,12 @@
 
 ### Steps
 1. Create `/client/src/pages/Login.jsx`:
-   - **Left panel**: CF logo + "CODEFOLIO" + tagline, headline "Your entire coding journey, unified.", platform tags (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder), testimonial card with avatar + quote
+   - **Left panel**: CF logo + "CPFOLIO" + tagline, headline "Your entire coding journey, unified.", platform tags (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder), testimonial card with avatar + quote
    - **Right panel**: form card with "Welcome back", GitHub + Google OAuth buttons, OR divider, email input (mail icon), password input (lock icon + eye toggle), "Forgot password?" link, Submit button, "Don't have an account? Create one free" link, SSL security badge
    - On submit: call `POST /api/auth/login`, store token in localStorage, redirect to `/dashboard`
 2. Create `/client/src/pages/Signup.jsx`:
    - Same left panel
-   - Form: email, password, confirm password, codefolioId
+   - Form: email, password, confirm password, cpfolioId
    - On submit: call `POST /api/auth/signup`
 3. Create `/client/src/pages/ForgotPassword.jsx`:
    - Email input + submit. Show success message after sending.
@@ -228,8 +228,8 @@
 
 ### Steps
 1. Create `/client/src/pages/Portfolio.jsx`:
-   - Read `codefolioId` from URL params
-   - Fetch data from `GET /api/user/portfolio/:codefolioId`
+   - Read `cpfolioId` from URL params
+   - Fetch data from `GET /api/user/portfolio/:cpfolioId`
 2. **Header**: CF logo + "CODEFOLOI" + [Portfolios] [Sign In] buttons
 3. **Profile Hero**: avatar (large, centered), name, "@handle • Full Stack Developer • Competitive Programmer", badge tags (colored pills)
 4. **Stats Bar** (5 columns, grid): Problems Solved (cyan), Max CF Rating (purple), Day Streak (orange), Global Rank (red), Platforms Connected (green)
@@ -333,7 +333,7 @@
    - **Tabs**: [Basic Info] [Profile Details] [Platforms] [Account] — clicking switches panel content
 2. **Account tab** (default):
    - "Accounts" panel card (bg `panel-bg`, border, rounded-2xl)
-   - **Account Information**: CodeFolio Id (text input + [Edit] button), Email (read-only input)
+   - **Account Information**: CPFolio Id (text input + [Edit] button), Email (read-only input)
    - **Update Password**: Original Password, New Password, Confirm Password (all password inputs)
    - Action buttons: [Delete] (red bg, red text) — confirmation modal before deleting — and [Save] (green bg)
 3. **Basic Info tab**: displayName, bio, avatar URL inputs
@@ -354,7 +354,7 @@
 
 ### Steps
 1. Create `/client/src/pages/Landing.jsx`:
-   - **Navbar** (fixed, glass-panel blur): CF logo (gradient) + "CODEFOLIO" + tagline, [Features] [Leaderboard] [Pricing] [Blog] links, [Sign In] [Get Started] buttons
+   - **Navbar** (fixed, glass-panel blur): CF logo (gradient) + "CPFOLIO" + tagline, [Features] [Leaderboard] [Pricing] [Blog] links, [Sign In] [Get Started] buttons
    - **Hero Section** (full viewport height, bg image overlay):
      - Pill badge: "Your Coding Career, Supercharged" (zap icon, cyan border)
      - H1: "One Dashboard for Your Entire Coding Journey" (text gradient)
@@ -370,7 +370,7 @@
    - **Footer**: CF branding + description, Product links (Dashboard, Portfolio, Leaderboard, Contests), Company links (About, Blog, Careers, Privacy), **"Meet us"** section:
      - Supervisor card: Dr. A.H.M. KAMAL, Professor, CSE, kamal@jkkniu.edu.bd, phone
      - Developer card: MD. MARUF HOSSAIN, Session 2021-22, CSE, marufhussain745@gmail.com, phone
-   - Copyright: "© 2026 CodeFolio. All rights reserved."
+   - Copyright: "© 2026 CPFolio. All rights reserved."
 
 ### Deliverables
 - Complete, pixel-perfect landing page matching the HTML demo
@@ -420,7 +420,7 @@
 | 3 | Fix Portfolio public header | `frontend/src/pages/Portfolio.jsx` | ✅ Logo + nav links added |
 | 4 | Add Pricing & Blog pages | `frontend/src/pages/Pricing.jsx`, `Blog.jsx`, `App.jsx` | ✅ Full pages created and routed |
 | 5 | Fix demo profile name | `frontend/src/pages/Landing.jsx` | ✅ "Maruf Hossain" with @maruf_codes |
-| 6 | Fix portfolio route param | `frontend/src/App.jsx` | ✅ `:codefolioId` added to protected route |
+| 6 | Fix portfolio route param | `frontend/src/App.jsx` | ✅ `:cpfolioId` added to protected route |
 | 7 | Compute rankChange in leaderboard | `backend/routes/leaderboard.js` | ✅ LeaderboardCache now read/updated per request |
 | 8 | Replace stub handle validators | `backend/routes/platforms.js` | ✅ Real HTTP checks for all 4 platforms |
 | 9 | Remove duplicate heatmap rendering | `frontend/src/pages/Dashboard.jsx` | ✅ Consolidate into single render pass |
@@ -431,12 +431,12 @@
 
 ## Phase 17: Production Deployment
 
-**Goal:** Deploy CodeFolio to production hosting.
+**Goal:** Deploy CPFolio to production hosting.
 
 ### Steps
 1. **Frontend deployment** (Vercel/Netlify):
    - Connect GitHub repo, set build command: `npm run build`
-   - Set env: `VITE_API_URL=https://api.codefolio.com/api`
+   - Set env: `VITE_API_URL=https://api.cpfolio.com/api`
    - Deploy `frontend/` directory
 
 2. **Backend deployment** (Render/Railway/AWS):
@@ -461,7 +461,7 @@
 #### 8.a — Dashboard Page
 1. **Global Rank** — compute rank using the scoring equation `point = 0.5 * avg(all platform ratings) + 0.25 * totalSolved + 0.25 * maxStreak`. Sort all users by this score and assign rank. Display in the Global Rank card.
 2. **Earned Points card** — replace the CF Rating card with an Earned Points card showing the user's computed `point` value from the equation above.
-3. **Share Portfolio button** — wire `onClick` to `navigator.clipboard.writeText(window.location.origin + '/portfolio/' + codefolioId)`. Show a brief "Copied!" toast.
+3. **Share Portfolio button** — wire `onClick` to `navigator.clipboard.writeText(window.location.origin + '/portfolio/' + cpfolioId)`. Show a brief "Copied!" toast.
 4. **Activity heatmap dates** — fix the date mapping so the heatmap accurately reflects the submission calendar from the platform API (align timezone, ensure correct end date — e.g., if CF says last coded 19/7/2026, heatmap must show 19/7/2026 not 22/7/2026).
 
 #### 8.b — Portfolio Page (Public)

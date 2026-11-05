@@ -229,7 +229,7 @@ def build(prs):
     _tb(s, Inches(1), Inches(1.6), Inches(11.3), Inches(1.2),
         "GENERATE AND BOOST CODER'S PORTFOLIO", "Inter", 36, C["cyan"], bold=True, align=PP_ALIGN.CENTER)
     _tb(s, Inches(1), Inches(2.7), Inches(11.3), Inches(0.5),
-        "(CodeFolio)", "Inter", 22, C["muted"], align=PP_ALIGN.CENTER)
+        "(CPFolio)", "Inter", 22, C["muted"], align=PP_ALIGN.CENTER)
     _tb(s, Inches(1), Inches(3.2), Inches(11.3), Inches(0.4),
         "Final Year Project Defense  •  CSE 400", "Inter", 16, C["white"], align=PP_ALIGN.CENTER)
 
@@ -292,9 +292,9 @@ def build(prs):
     # ----------------------------------------------------------------
     s = prs.slides.add_slide(layout)
     _bg(s, C["bg"])
-    _title_bar(s, "CodeFolio vs Existing Solutions")
+    _title_bar(s, "CPFolio vs Existing Solutions")
     _build_table(s,
-        ["Feature", "Existing Solutions", "CodeFolio"],
+        ["Feature", "Existing Solutions", "CPFolio"],
         [
             ["Platforms Supported", "2 – 4", "7 (LC, CF, HR, CC, AtCoder, GFG, GitHub)"],
             ["Public Portfolio", "Limited / Absent", "Shareable URL + topic mastery + badges"],
@@ -331,7 +331,7 @@ def build(prs):
         "Platform Connection — validate handles via platform APIs before saving",
         "Data Synchronization — cron every 30 min, 7 parallel fetchers, normalized output",
         "Dashboard Rendering — metric cards, activity heatmap, platform overview",
-        "Portfolio Generation — public page served via unique CodeFolio ID (no auth)",
+        "Portfolio Generation — public page served via unique CPFolio ID (no auth)",
         "Leaderboard Computation — periodic aggregation cached for fast retrieval",
         "Contest Reminders — hourly fetch, 5-min processor, email 1 hour before start",
     ], 1.5, 16)
@@ -443,7 +443,7 @@ def build(prs):
     _placeholder_img(s, Inches(7.0), Inches(1.5), Inches(5.5), Inches(3.0),
         "[Portfolio Screenshot — portfolio.html]")
     _bullet_lines(s, [
-        "Shareable URL: /portfolio/:codefolioId — no authentication required",
+        "Shareable URL: /portfolio/:cpfolioId — no authentication required",
         "Profile Hero: avatar, name, handle, bio, badge tags",
         "Stats Bar: Problems Solved · Max CF Rating · Day Streak · Global Rank · Platforms",
         "Topic Mastery: horizontal progress bars (DP 92%, Arrays 85%, Graphs 78%...)",
@@ -503,7 +503,7 @@ def build(prs):
         ],
         [
             "Settings: 4 tabs — Basic Info, Profile, Platforms, Account",
-            "Account (default): CodeFolio ID + Email + Update Password",
+            "Account (default): CPFolio ID + Email + Update Password",
             "Delete (red, confirmation) · Save (green) buttons",
             "Platforms tab: connect/disconnect with handle validation",
             "Cascading delete removes user + all related data",
@@ -581,7 +581,7 @@ def main():
     prs.slide_width = SLIDE_WIDTH
     prs.slide_height = SLIDE_HEIGHT
     build(prs)
-    out = "CodeFolio_Defense.pptx"
+    out = "CPFolio_Defense.pptx"
     prs.save(out)
     print(f"Generated: {out} ({len(prs.slides)} slides)")
 

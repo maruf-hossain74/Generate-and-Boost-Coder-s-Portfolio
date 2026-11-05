@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPFOLIO Logo</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;800&display=swap');
+
+    :root {
+      --bg: #f8fafc;
+      --dark: #0f172a;
+      --blue: #0284c7;
+      --gray: #475569;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: var(--bg);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .mark {
+      width: 64px;
+      height: 64px;
+    }
+
+    .brand {
+      margin: 0;
+      font-size: 2.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--dark);
+    }
+
+    .brand span {
+      color: var(--blue);
+    }
+
+    .tagline {
+      display: block;
+      margin-top: 0.25rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--gray);
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">
+    <svg class="mark" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CPFOLIO mark">
+      <path d="M50 6 L90 27 L90 73 L50 94 L10 73 L10 27 Z" stroke="#0284c7" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M40 38 L28 50 L40 62 M60 38 L72 50 L60 62" stroke="#0284c7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div>
+      <h1 class="brand"><span>C P </span>F O L I O</h1>
+      <span class="tagline">Your Competitive Programming Portfolio</span>
+    </div>
+  </div>
+</body>
+</html>

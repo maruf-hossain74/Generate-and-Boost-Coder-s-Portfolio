@@ -68,7 +68,7 @@
   
 }
 
-\newcommand{\projectTitle}{Generate and Boost Coder's Portfolio (CodeFolio)}
+\newcommand{\projectTitle}{Generate and Boost Coder's Portfolio (CPFolio)}
 \newcommand{\courseCode}{CSE 400}
 \newcommand{\courseTitle}{Software Development Project}
 \newcommand{\sessionYear}{2021-2022}
@@ -249,7 +249,7 @@ Competitive programmers and software developers often practice on multiple codin
 platforms such as LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, and
 GeeksforGeeks, but their achievements remain scattered across these platforms with no
 unified way to showcase their work to recruiters. This project presents
-\textbf{CodeFolio}, a MERN-stack single-page web application that aggregates coding
+\textbf{CPFolio}, a MERN-stack single-page web application that aggregates coding
 performance data from seven platforms into a single, recruiter-friendly portfolio
 dashboard. The system features user authentication via email and OAuth, automated data
 synchronization through platform-specific API fetchers and scrapers, interactive
@@ -345,17 +345,17 @@ middleware-based authentication. Node.js's asynchronous event-driven architectur
 well-suited for making multiple concurrent API calls to different coding platforms
 during data synchronisation.
 
-Beyond personal need, CodeFolio addresses a broader gap in the competitive
+Beyond personal need, CPFolio addresses a broader gap in the competitive
 programming ecosystem. Many talented programmers from South Asia and other regions
 lack the web development skills or time required to build and maintain a professional
 portfolio website. As a result, they miss opportunities to present their coding
-journey effectively to potential employers. CodeFolio aims to democratise access to
+journey effectively to potential employers. CPFolio aims to democratise access to
 professional portfolio generation by providing an automated, comprehensive, and
 visually appealing solution that works out of the box with zero configuration.
 
 \subsection{Summary of Introduction}
 
-CodeFolio addresses the fragmentation of competitive programming achievements by
+CPFolio addresses the fragmentation of competitive programming achievements by
 providing a unified MERN-stack web application with eight core features: multi-platform
 data aggregation (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksforGeeks,
 GitHub), secure authentication, interactive visualizations, public portfolio pages,
@@ -394,7 +394,7 @@ problem-solving effort that competitive programming represents.
 Most existing solutions suffer from one or more limitations: they support only a
 handful of platforms, lack a recruiter-facing portfolio view, do not provide
 interactive analytics, or require manual data entry [22-27].
-CodeFolio differentiates itself
+CPFolio differentiates itself
 by supporting seven major platforms, providing a fully automated sync pipeline,
 offering a dedicated public portfolio page, and including a contest calendar with
 reminders---all within a modern, responsive dark-theme interface.
@@ -406,7 +406,7 @@ reminders---all within a modern, responsive dark-theme interface.
 \renewcommand{\arraystretch}{1.8}
 \begin{tabular}{@{}p{2.8cm}p{4cm}p{5.5cm}@{}}
 \toprule
-\textbf{Feature} & \textbf{Existing Solutions} & \textbf{CodeFolio} \\
+\textbf{Feature} & \textbf{Existing Solutions} & \textbf{CPFolio} \\
 \midrule
 Platforms \newline supported & 2--4 & 7 (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksforGeeks, GitHub) \\
 Public portfolio   & Limited / absent & Dedicated shareable URL with topic mastery and badges \\
@@ -476,7 +476,7 @@ UI Theme           & Varies           & Consistent dark theme with light mode to
 \subsection{Summary of Background Study}
 
 Existing solutions for aggregating coding platform data are limited in platform
-coverage, visualization quality, and portfolio features. CodeFolio addresses these
+coverage, visualization quality, and portfolio features. CPFolio addresses these
 gaps by supporting seven platforms, providing an automated sync pipeline, interactive
 analytics, contest tracking, and a shareable portfolio with a modern dark-theme UI.
 
@@ -486,7 +486,7 @@ analytics, contest tracking, and a shareable portfolio with a modern dark-theme 
 
 \subsection{System Architecture}
 
-CodeFolio follows the MERN (MongoDB, Express, React, Node.js) architecture pattern [5][7-9].
+CPFolio follows the MERN (MongoDB, Express, React, Node.js) architecture pattern [5][7-9].
 The frontend is a React single-page application that communicates with a RESTful
 Express.js API server. The server connects to a MongoDB database via Mongoose ODM
 and periodically fetches data from third-party coding platforms using platform-specific
@@ -585,7 +585,7 @@ fetcher modules.
 \textbf{Module 4: Portfolio Module}
 \begin{itemize}
     \item Generates a public-facing portfolio page accessible via a unique
-    codefolio ID.
+    cpfolio ID.
     \item Displays user profile, stats, topic mastery, and achievement badges.
 \end{itemize}
 
@@ -663,7 +663,7 @@ what the code itself expresses.
 
 \subsection{Data Synchronization Pipeline}
 
-One of the core challenges of CodeFolio is keeping user data fresh across seven
+One of the core challenges of CPFolio is keeping user data fresh across seven
 independent platforms, each with different API rate limits, data formats, and
 availability guarantees. The system uses a cron-based architecture managed by
 \texttt{node-cron} inside the Express server, with three scheduled jobs running
@@ -735,7 +735,7 @@ service or other modules are needed.
 
 \subsection{Summary of Methodology}
 
-CodeFolio was built following a structured 15-phase iterative development process
+CPFolio was built following a structured 15-phase iterative development process
 using Git for version control and feature branching. The modular MERN architecture
 comprises seven core modules, each with a well-defined responsibility. Data
 synchronisation is handled by three automated cron jobs (sync every 30 minutes,
@@ -749,7 +749,7 @@ aggregation.
 
 \subsection{User Interface Design}
 
-CodeFolio features a dark-themed user interface designed for readability and
+CPFolio features a dark-themed user interface designed for readability and
 visual appeal. The design system uses a carefully selected colour palette with a
 deep navy background (\#090d14), card surfaces in slate tones (\#121927, \#1a2235),
 and a cyan accent (\#13d4f1) for interactive elements and key metrics.
@@ -764,7 +764,7 @@ The UI is organised into two main layouts:
 \end{itemize}
 
 All authenticated pages share a consistent sidebar component that includes the
-CodeFolio logo, navigation items (Dashboard, My Portfolio, Leaderboard, Contests,
+CPFolio logo, navigation items (Dashboard, My Portfolio, Leaderboard, Contests,
 Platforms, Settings), and a theme toggle. The active page is highlighted with an
 accent-cyan background. The sidebar also displays a notification badge on the
 Contests link showing the number of upcoming contests.
@@ -778,7 +778,7 @@ viewports.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.75\textwidth]{p1.png}
-    \caption{Landing page of CodeFolio}
+    \caption{Landing page of CPFolio}
     \label{fig:p1}
 \end{figure}
 
@@ -901,7 +901,7 @@ entities and their relationships.
     node [one, pos=0.7];
 
 \end{tikzpicture}}
-\caption{Entity-Relationship diagram of the CodeFolio database}
+\caption{Entity-Relationship diagram of the CPFolio database}
 \label{fig:er-diagram}
 \end{figure}
 
@@ -930,7 +930,7 @@ routes include the health check, portfolio view, and authentication endpoints.
 \subsection{Core Backend Functions}
 
 This section presents the key backend functions that form the backbone of the
-CodeFolio application.
+CPFolio application.
 
 \subsubsection{JWT Authentication Middleware}
 
@@ -1092,7 +1092,7 @@ async function syncUser(userId) {
 The leaderboard endpoint uses MongoDB's aggregation pipeline to sort users by
 total solved problems, paginate results, join with the User collection for
 display names and avatars, and return a ranked list. A separate search route
-allows filtering by display name or CodeFolio ID.
+allows filtering by display name or CPFolio ID.
 
 \begin{lstlisting}[language=JavaScript, caption=Leaderboard Route (backend/routes/leaderboard.js)]
 router.get("/", async (req, res) => {
@@ -1114,7 +1114,7 @@ router.get("/", async (req, res) => {
       { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
       { $project: {
           totalSolved: 1, currentCfRating: 1, dayStreak: 1,
-          "user.displayName": 1, "user.codefolioId": 1, "user.avatar": 1,
+          "user.displayName": 1, "user.cpfolioId": 1, "user.avatar": 1,
       }},
     ]),
     UserStats.countDocuments({}),
@@ -1124,7 +1124,7 @@ router.get("/", async (req, res) => {
     leaderboard: users.map((u, i) => ({
       rank: skip + i + 1,
       displayName: u.user?.displayName || "Unknown",
-      codefolioId: u.user?.codefolioId || "",
+      cpfolioId: u.user?.cpfolioId || "",
       avatar: u.user?.avatar || "",
       totalSolved: u.totalSolved || 0,
       cfRating: u.currentCfRating || 0,
@@ -1263,7 +1263,7 @@ function Heatmap({ data, year }) {
 
 \subsection{Summary of Design and Implementation}
 
-CodeFolio implements a full MERN-stack architecture with seven MongoDB collections,
+CPFolio implements a full MERN-stack architecture with seven MongoDB collections,
 20 REST API endpoints, and a responsive dark-theme React frontend. The design system
 emphasises readability and visual hierarchy through a carefully chosen colour palette
 and typography scheme. Each platform integration is handled by a dedicated fetcher
@@ -1279,7 +1279,7 @@ visualisations such as the activity heatmap.
 
 \subsection{System Performance Evaluation}
 
-The CodeFolio application was evaluated based on its ability to aggregate data accurately, render dashboards responsively, and maintain system reliability under typical usage patterns. The overall performance metrics indicate that the system meets the functional and non-functional requirements outlined in Chapter 2.
+The CPFolio application was evaluated based on its ability to aggregate data accurately, render dashboards responsively, and maintain system reliability under typical usage patterns. The overall performance metrics indicate that the system meets the functional and non-functional requirements outlined in Chapter 2.
 
 \begin{table}[H]
 \centering
@@ -1353,7 +1353,7 @@ Email reminders were tested using Nodemailer with a Gmail SMTP relay. Reminder e
 
 \subsection{Discussion of Results}
 
-The test results confirm that CodeFolio meets all core design objectives. The data aggregation pipeline correctly collects and normalises statistics from seven distinct platforms, each with its own data format and access method. The modular fetcher architecture proved effective: when one platform's API changed during development, only that platform's fetcher module required modification, leaving the rest of the system unaffected.
+The test results confirm that CPFolio meets all core design objectives. The data aggregation pipeline correctly collects and normalises statistics from seven distinct platforms, each with its own data format and access method. The modular fetcher architecture proved effective: when one platform's API changed during development, only that platform's fetcher module required modification, leaving the rest of the system unaffected.
 
 The 1.8-second average homepage load time is well within the 3-second target and compares favourably with similar tools. The dashboard's interactive charts (heatmap, rating trend, topic distribution) render without noticeable lag, thanks to the use of Recharts' efficient SVG rendering and React's virtual DOM.
 
@@ -1374,7 +1374,7 @@ During development and testing, several challenges were addressed:
 
 \subsection{Summary of Result Analysis}
 
-The CodeFolio application successfully meets its design goals. Performance metrics are within acceptable ranges, data aggregation is accurate across all seven platforms, the user interface is responsive and accessible, and security measures are properly implemented. The modular architecture ensures maintainability, and the automated sync pipeline keeps data reasonably fresh. Challenges related to API rate limits and scraping were addressed with appropriate engineering solutions. Overall, the system is ready for production deployment and provides a valuable tool for competitive programmers seeking to showcase their achievements.
+The CPFolio application successfully meets its design goals. Performance metrics are within acceptable ranges, data aggregation is accurate across all seven platforms, the user interface is responsive and accessible, and security measures are properly implemented. The modular architecture ensures maintainability, and the automated sync pipeline keeps data reasonably fresh. Challenges related to API rate limits and scraping were addressed with appropriate engineering solutions. Overall, the system is ready for production deployment and provides a valuable tool for competitive programmers seeking to showcase their achievements.
 
 \newpage
 
@@ -1414,7 +1414,7 @@ The CodeFolio application successfully meets its design goals. Performance metri
 \subsection{Future Scope}
 
 The following Gantt chart outlines the proposed development roadmap for future
-enhancements to CodeFolio over a 6-month period starting from August 2026.
+enhancements to CPFolio over a 6-month period starting from August 2026.
 Shaded cells indicate the active development window for each feature.
 
 \newpage
@@ -1499,20 +1499,20 @@ Advanced Analytics
 
 \subsection{Conclusion}
 
-CodeFolio successfully addresses the problem of fragmented competitive programming
+CPFolio successfully addresses the problem of fragmented competitive programming
 achievements by providing a unified MERN-stack web application that aggregates data
 from seven coding platforms into a single, recruiter-friendly portfolio dashboard.
 The system features secure authentication, automated data synchronisation, interactive
 visualizations, a global leaderboard, contest tracking with email reminders, and a
 shareable public portfolio page. All 15 development phases have been completed,
 resulting in a fully functional, responsive, and visually polished application.
-CodeFolio demonstrates the effective application of modern web technologies---React,
+CPFolio demonstrates the effective application of modern web technologies---React,
 Node.js, Express, and MongoDB---to solve a real-world problem faced by competitive
 programmers worldwide.
 
 \subsection{Summary of Conclusion}
 
-CodeFolio is a complete MERN-stack application that aggregates competitive programming
+CPFolio is a complete MERN-stack application that aggregates competitive programming
 data from seven platforms into a unified portfolio and dashboard. While the project
 achieves its core objectives, future enhancements could expand platform coverage, add
 team features, and introduce AI-powered recommendations.

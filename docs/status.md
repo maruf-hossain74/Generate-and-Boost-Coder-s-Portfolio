@@ -1,4 +1,4 @@
-# CodeFolio — Phase Status
+# CPFolio — Phase Status
 
 > **Last updated:** 2026-07-29
 > **Note:** Status is based on code audit. "✅ Complete" means the code exists and is functional. "⚠️ Partial" means the code exists but has known issues or missing sub-features.
@@ -57,7 +57,7 @@
 | 5 | 4 platform handle validators are stubs | `backend/routes/platforms.js` | Medium | ✅ Fixed — real HTTP checks for HackerRank, CodeChef, AtCoder, GeeksforGeeks |
 | 6 | Dashboard heatmap cells rendered twice | `frontend/src/pages/Dashboard.jsx` | Low | ✅ Fixed — consolidated into single pass |
 | 7 | Portfolio public header missing logo | `frontend/src/pages/Portfolio.jsx` | Medium | ✅ Fixed — Logo component + nav links added |
-| 8 | Protected route `/portfolio` missing param | `frontend/src/App.jsx` | Low | ✅ Fixed — `:codefolioId` added |
+| 8 | Protected route `/portfolio` missing param | `frontend/src/App.jsx` | Low | ✅ Fixed — `:cpfolioId` added |
 | 9 | Landing demo profile wrong name | `frontend/src/pages/Landing.jsx` | Low | ✅ Fixed — "Muhammad SaiKat" → "Maruf Hossain" |
 | 10 | Pricing & Blog dead links | `frontend/src/pages/Landing.jsx` | Low | ✅ Fixed — actual Pricing/Blog pages created |
 | 11 | No test files (Jest not configured) | Backend | High | ✅ Fixed — 7 tests passing (auth middleware + syncService) |
