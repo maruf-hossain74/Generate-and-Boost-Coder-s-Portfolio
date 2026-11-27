@@ -8,4 +8,4 @@ build/
 .env.local
 .agents
 last_session.md
-demo_Design
+demo_Design/
