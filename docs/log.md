@@ -1,5 +1,25 @@
 # Update Log
 
+## 2026-11-27
+
+### Documentation restructure — SRS v3.0 and architecture document
+
+- Archived the previous requirements document to `docs/srs-v2.0.md` (unchanged).
+- Rewrote `docs/srs.md` as **v3.0**, reconciled with the current implementation:
+  - Replaced MERN/MongoDB/JWT/bcrypt/nodemailer references with React + Vite + TypeScript, Express 5 + TypeScript, Prisma + PostgreSQL 18 on Neon, Clerk identity, and Resend email.
+  - Added Toph as the eighth supported platform.
+  - Documented Clerk-delegated authentication, lazy user provisioning, and signed webhooks.
+  - Documented earned-points ranking, public portfolio endpoints, and 60-second TTL caching.
+  - Moved stack, schema, and API endpoint detail out of the SRS into `docs/architecture.md`.
+  - Added requirement IDs and a traceability table (`§3.3`) linking each requirement group to its current status.
+  - Added a revision summary (`v2.0 → v3.0`) and updated the document history.
+- Added `docs/architecture.md`:
+  - Runtime topology, technology stack with versions, and repository layout.
+  - Prisma data model (8 models) with constraints and modeling notes.
+  - Full API surface, authentication flow, sync pipeline, schedules, per-platform rate limits, caching, deployment, and environment variables.
+  - Capacity analysis and known limits (GitHub unauthenticated cap, sequential sync, Neon free quotas, rating-history growth, unindexed leaderboard search, per-instance cache, in-process cron).
+- Cross-linked `docs/status.md` to the requirements and design documents so status is no longer mixed into the SRS.
+
 ## 2026-07-22
 
 ### Replaced brand logo/text with PNG image

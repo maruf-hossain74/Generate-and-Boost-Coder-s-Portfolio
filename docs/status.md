@@ -1,5 +1,7 @@
 # CPFolio — Phase Status
 
+> **Related:** requirements are in [`srs.md`](./srs.md) (v3.0) and design is in [`architecture.md`](./architecture.md). This file tracks implementation status only.
+
 > **Last updated:** 2026-07-29
 > **Note:** Status is based on code audit. "✅ Complete" means the code exists and is functional. "⚠️ Partial" means the code exists but has known issues or missing sub-features.
 

@@ -1,14 +1,47 @@
 # Software Requirements Specification (SRS)
 
-## Generate and Boost Coder's Portfolio
+## Generate and Boost Coder's Portfolio (CPFolio)
 
-**Version:** 2.0
+**Version:** 3.0
 **Prepared by:** MD. MARUF HOSSAIN
 **Roll No:** 22102010
 **Programme:** B.Sc. (Engg.)
 **Session:** 2021–22
 **Supervised by:** Dr. A.H.M. KAMAL, Professor
-**Date:** July 2026
+**Date:** 27 November 2026
+
+**Document status:** Living requirements baseline. Supersedes v2.0 (July 2026), archived at [`docs/srs-v2.0.md`](./srs-v2.0.md).
+
+**Related documents**
+
+| Document | Responsibility |
+|---|---|
+| [`docs/architecture.md`](./architecture.md) | How the system is built: stack, Prisma data model, API surface, sync pipeline, deployment |
+| [`docs/status.md`](./status.md) | Current implementation status by phase |
+| [`docs/log.md`](./log.md) | Chronological change log |
+| [`docs/tasks.md`](./tasks.md) | Phase plan and task breakdown |
+
+> **Reading rule.** This document states **what the system must do**, not how it currently does it. Implementation choices are recorded in `architecture.md`; progress is recorded in `status.md`. Section 3.3 is the only place where the two are intentionally bridged.
+
+---
+
+## Revision Summary (v2.0 → v3.0)
+
+| Area | v2.0 (July 2026) | v3.0 (November 2026) |
+|---|---|---|
+| **Stack** | MERN — MongoDB, Express, React, Node.js, JavaScript | React 18 + TypeScript + Vite; Express 5 + TypeScript; Prisma ORM; PostgreSQL 18 on Neon |
+| **Identity** | Custom JWT + bcrypt + Passport.js OAuth; in-app password reset | Clerk-managed identity (hosted sign-in/sign-up, OAuth, sessions, password reset); Clerk JWT verified by the API; signed webhooks |
+| **Email** | Nodemailer / Gmail credentials | Resend transactional email |
+| **Platforms** | 7 (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksforGeeks, GitHub) | 8 — **Toph added** |
+| **Data model** | Mongoose collections | Prisma models with explicit relations, unique constraints, and indexes (see `architecture.md`) |
+| **Ranking** | CF-rating-centric score | Earned-points score `0.5 × avg(rating) + 0.25 × totalSolved + 0.25 × maxStreak`, used for dashboard rank and leaderboard |
+| **Public portfolio** | Page only | Page plus unauthenticated REST endpoints for portfolio, rating history, and activity |
+| **Caching** | Not specified | 60-second in-process TTL cache for portfolio and leaderboard reads |
+| **Deployment target** | Vercel/Netlify + Render/AWS | Vercel (static frontend) + Railway/Render (long-running API + cron) + Neon (managed Postgres) |
+| **Document split** | Requirements, design, schema, and API mixed in one file | Requirements and constraints here; design moved to `architecture.md` |
+| **Theme** | Dark only | Dark default with light mode toggle |
+
+Changes to requirements themselves (not just implementation): Toph support (FR-02), Clerk-delegated credential management (FR-01), public portfolio API (FR-05), earned-points ranking (FR-04, FR-06), and the deployment/cron constraint (NFR-15).
 
 ---
 
@@ -29,16 +62,14 @@
 3. [Specific Requirements](#3-specific-requirements)
    - 3.1 Functional Requirements
    - 3.2 Non-Functional Requirements
+   - 3.3 Requirement Traceability
 4. [UI/UX Design](#4-uiux-design)
    - 4.1 Color Palette
    - 4.2 Typography
    - 4.3 Iconography
    - 4.4 Page-by-Page UI Specification
+   - 4.5 Navigation Shell
 5. [System Architecture](#5-system-architecture)
-   - 5.1 High-Level Architecture
-   - 5.2 Technology Stack (MERN)
-   - 5.3 Database Schema
-   - 5.4 API Endpoints
 6. [Appendix](#6-appendix)
 
 ---
@@ -47,51 +78,71 @@
 
 ### 1.1 Purpose
 
-This Software Requirements Specification (SRS) document defines the complete functional and non-functional requirements for **"Generate and Boost Coder's Portfolio"** (branded as **CPFolio**), a MERN-stack web application that aggregates competitive programming and developer performance data across multiple coding platforms into a single unified portfolio dashboard.
+This Software Requirements Specification (SRS) defines the functional and non-functional requirements for **"Generate and Boost Coder's Portfolio"** (branded **CPFolio**), a full-stack web application that aggregates competitive-programming and developer performance data from multiple platforms into a single portfolio, dashboard, and leaderboard.
 
-Many coders practice on platforms like LeetCode, CodeChef, Codeforces, and GeeksforGeeks, but their achievements are scattered across multiple websites. Recruiters must check each platform separately, which is time-consuming. Additionally, many programmers do not have web development skills or time to build and maintain a professional portfolio. This system solves that problem by providing a centralized, recruiter-friendly portfolio.
+Competitive programmers build achievements across LeetCode, Codeforces, CodeChef, AtCoder, HackerRank, GeeksforGeeks, Toph, and GitHub. Recruiters must visit each platform separately, and many programmers lack the time to build and maintain a professional portfolio. CPFolio solves this by providing a centralized, recruiter-friendly profile that updates automatically.
 
-The intended audience includes the development team, the project supervisor (Dr. A.H.M. KAMAL), and stakeholders evaluating the system.
+The intended audience is the development team, the project supervisor (Dr. A.H.M. KAMAL), and academic evaluators.
 
 ### 1.2 Scope
 
-The **"Generate and Boost Coder's Portfolio"** (CPFolio) application allows competitive programmers and software developers to:
+**In scope.** CPFolio shall allow competitive programmers and developers to:
 
-- Connect multiple coding platforms (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksForGeeks, GitHub)
-- View consolidated performance metrics in a single dashboard
-- Generate and share a professional coding portfolio page via a public link
-- Track progress via heatmaps, rating graphs, and streak counters
-- Compete on a global leaderboard
-- Receive contest reminders for upcoming rounds
-- Export portfolio as PDF
-- Manage account settings (profile info, passwords, linked platforms)
+- Create an account and sign in through Clerk (email/password and social providers as configured).
+- Connect and disconnect profiles on **eight platforms**: LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksforGeeks, GitHub, and Toph.
+- Automatically synchronize problems solved, ratings, maximum ratings, ranks, streaks, difficulty splits, topic mastery, daily activity, and rating history.
+- View consolidated metrics on a dashboard with an activity heatmap and per-platform progress.
+- Generate a public portfolio at a shareable URL, viewable without authentication.
+- Explore a global and per-platform leaderboard with search, pagination, podium, and rank-change tracking.
+- Browse upcoming contests, set email reminders, and see countdowns.
+- Inspect per-platform analytics, including activity heatmaps, contest ratings, and topic distribution.
+- Manage profile details, badges, connected platforms, and account deletion.
+- Export the portfolio as a PDF and copy its public link.
 
-The system is scoped as a **MERN-stack single-page application (SPA)** with a dark-theme UI, built as an academic project under the Department of Computer Science and Engineering, JKKNIU.
+**Out of scope (v3.0).**
+
+- Real-time collaboration or multiplayer features.
+- A native mobile application.
+- An administrative console (the `role` field exists, but no admin UI is specified).
+- Payment processing; the Pricing page is informational only.
+- Guaranteed real-time data (synchronization is periodic, not streaming).
 
 ### 1.3 Definitions
 
 | Term | Definition |
-|------|------------|
-| **Platform** | A third-party coding/judging service (e.g., LeetCode, Codeforces) |
-| **Portfolio** | A public-facing profile page showcasing a user's coding stats |
-| **Rating** | Elo/points-based skill metric on competitive programming platforms |
-| **Streak** | Consecutive days of solving at least one problem |
-| **Heatmap** | A calendar-style visualization of daily coding activity |
-| **Leaderboard** | A ranked list comparing users across aggregated metrics |
-| **Podium** | The top 3 ranked users displayed prominently |
-| **CF** | Codeforces (competitive programming platform) |
+|---|---|
+| **Platform** | A third-party coding/judging service (e.g., LeetCode, Codeforces, Toph) |
+| **Portfolio** | The public profile page showcasing a user's aggregated coding statistics |
+| **Rating** | An Elo-style or points-based skill metric published by a platform |
+| **Streak** | Consecutive days on which a user solved at least one problem |
+| **Heatmap** | A calendar-style visualization of daily submission activity |
+| **Leaderboard** | A ranked list comparing users by aggregated score or platform rating |
+| **Podium** | The top three leaderboard users displayed prominently |
+| **Earned Points** | CPFolio's composite score: `0.5 × average(platform ratings) + 0.25 × totalSolved + 0.25 × maxStreak` |
+| **CP** | Competitive programming |
+| **SPA** | Single-page application |
+| **JWT** | JSON Web Token; here, the Clerk session token sent as a Bearer credential |
+| **ORM** | Object-relational mapper; the project uses Prisma |
+| **TTL** | Time to live; the lifetime of a cached value |
+| **CU** | Neon Compute Unit; a billing and sizing unit (approximately 4 GB RAM plus CPU) |
+| **MRU** | Monthly Retained User; Clerk's billing unit |
 
 ### 1.4 References
 
-- Project Proposal: "Generate and Boost Coder's Portfolio" — MD. Maruf Hossain, Roll 22102010, Session 2021–22
-- HTML Demo Pages: contest.html, dashboard.html, homepage.html, leaderboard.html, loginPage.html, platforms.html, portfolio.html, settings.html
-- React: https://react.dev
-- Tailwind CSS: https://tailwindcss.com
-- Lucide Icons: https://lucide.dev
-- Google Fonts (Inter, JetBrains Mono): https://fonts.google.com
-- MongoDB: https://mongodb.com
-- Express.js: https://expressjs.com
-- Node.js: https://nodejs.org
+- Project Proposal: "Generate and Boost Coder's Portfolio" — MD. Maruf Hossain, Roll 22102010, Session 2021–22.
+- SRS v2.0 archive: [`docs/srs-v2.0.md`](./srs-v2.0.md).
+- Design document: [`docs/architecture.md`](./architecture.md).
+- React — https://react.dev
+- Vite — https://vite.dev
+- TypeScript — https://www.typescriptlang.org
+- Tailwind CSS — https://tailwindcss.com
+- Lucide Icons — https://lucide.dev
+- Recharts — https://recharts.org
+- Clerk — https://clerk.com/docs
+- Prisma — https://www.prisma.io/docs
+- Neon (PostgreSQL) — https://neon.com/docs
+- Express — https://expressjs.com
+- Resend — https://resend.com/docs
 
 ---
 
@@ -99,63 +150,73 @@ The system is scoped as a **MERN-stack single-page application (SPA)** with a da
 
 ### 2.1 Product Perspective
 
-CPFolio is a **new, self-contained web application**. It does not replace any existing system but instead **aggregates data** from existing third-party coding platforms. The system acts as a **unified frontend** that:
+CPFolio is a new, self-contained client–server web application. It does not replace any platform; it **aggregates** data from them. The system:
 
-- Uses public APIs or scraping mechanisms to pull user stats from connected platforms
-- Stores user profile data and aggregated metrics locally
-- Renders a personalized portfolio page and analytics dashboard
+- Pulls public statistics from platform APIs or public profile pages.
+- Normalizes heterogeneous data into one schema.
+- Stores profiles, connections, aggregated statistics, activity history, contests, and reminders.
+- Serves a React SPA for authenticated users and public visitors.
+
+The application is deployed as three managed components: a static frontend, a long-running API process that also runs scheduled jobs, and a managed PostgreSQL database.
 
 ### 2.2 Product Functions
 
-The major functions of **CPFolio** are aligned with the project's specific aims:
-
-1. **User Authentication** — Sign Up / Sign In with email or OAuth (Google, GitHub)
-2. **Platform Integration** — Link accounts from LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksForGeeks, GitHub and aggregate data into one dashboard
-3. **Data Aggregation & Tracking** — Fetch and normalize stats (problems solved, ratings, rankings, streaks); track submissions, ratings, and activity over time
-4. **Portfolio Generation** — Auto-generate a public, shareable portfolio link for recruiters with user info, badges, metrics, topic mastery, and achievements
-5. **Analytics & Visualization** — Visualize progress through heatmaps, rating trend graphs, and topic-wise breakdown charts
-6. **Leaderboard** — Global and per-platform ranking with podium display, search, and rank change tracking
-7. **Contest Calendar & Reminders** — List upcoming contests from connected platforms with countdown timers and send reminders
-8. **Platform-Specific Dashboards** — Detailed stats per platform (ratings, activity heatmap, topic-wise distribution)
-9. **User Settings** — Profile management, password update, account deletion, platform management
-10. **Portfolio Sharing & Export** — Shareable public portfolio link and PDF export for recruiters
+1. **Identity and access** — Clerk-managed sign-up, sign-in, OAuth, session handling, and password reset; API authorization via Clerk session tokens.
+2. **Platform integration** — connect, validate, list, and disconnect accounts on eight platforms.
+3. **Data aggregation and synchronization** — periodic and on-demand collection of solved counts, ratings, ranks, streaks, difficulty splits, topics, submissions, and rating history.
+4. **Portfolio generation** — a public, shareable portfolio with profile, badges, global statistics, per-platform blocks, rating charts, and topic mastery.
+5. **Analytics and visualization** — activity heatmaps, rating-trend charts, and topic-distribution charts.
+6. **Leaderboard** — global and per-platform ranking with podium, pagination, search, and rank-change tracking.
+7. **Contest calendar and reminders** — upcoming contests from Codeforces, LeetCode, and CodeChef, with countdowns and email reminders.
+8. **Platform-specific dashboards** — per-platform metrics, heatmap, ratings, and topic distribution.
+9. **Profile and account settings** — display name, CPFolio ID, bio, avatar, badges, social links, platform management, and account deletion.
+10. **Sharing and export** — copyable public portfolio link and client-side PDF export.
 
 ### 2.3 User Characteristics
 
-| User Type | Description |
-|-----------|-------------|
-| **Competitive Programmer** | Primary user. Solves problems on multiple platforms, wants a unified dashboard to track progress and showcase work to recruiters. |
-| **Recruiter / Employer** | Secondary user. Views shared portfolios to assess candidate coding proficiency. |
-| **Admin** | Manages platform integrations, user reports, and system health. |
+| User type | Description |
+|---|---|
+| **Competitive programmer** | Primary user. Practices on multiple platforms and wants one dashboard to track progress and showcase work. |
+| **Recruiter / employer** | Secondary user. Opens a shared portfolio link without creating an account. |
+| **Academic evaluator** | Supervisor and examiners reviewing the system against this SRS. |
+| **Administrator (reserved)** | The data model carries a `role` field; no administrative interface is in scope for v3.0. |
 
 ### 2.4 Operating Environment
 
-- **Platform:** Web (cross-browser, responsive)
-- **Supported Browsers:** Chrome 90+, Firefox 88+, Safari 14+, Edge 90+
-- **Backend:** Node.js + Express.js (REST API)
-- **Frontend:** React (SPA), Tailwind CSS, JavaScript (Lucide Icons), Recharts/Chart.js for visualizations
-- **Database:** MongoDB (NoSQL document store)
-- **Runtime:** Node.js
-- **Deployment:** Cloud hosting (e.g., Vercel, Netlify, AWS, Render)
+| Layer | Environment |
+|---|---|
+| **Client** | Modern browsers: Chrome 90+, Firefox 88+, Safari 14+, Edge 90+; responsive from 320 px to 1280 px and above |
+| **Frontend** | React 18 SPA built with Vite 5 and TypeScript; Tailwind CSS v4; React Router 6; Recharts; Lucide React |
+| **Backend** | Node.js with Express 5 and TypeScript; Prisma ORM; Zod request validation |
+| **Database** | PostgreSQL 18, hosted on Neon, accessed through the Neon serverless driver and Prisma driver adapter |
+| **Identity provider** | Clerk (hosted components, session tokens, webhooks) |
+| **Email provider** | Resend |
+| **Deployment** | Static frontend on Vercel; API and scheduled jobs on a long-running host such as Railway or Render; database on Neon |
+| **Scheduling** | In-process `node-cron` jobs inside the API host |
 
 ### 2.5 Design & Implementation Constraints
 
-- Must use the **MERN stack** (MongoDB, Express, React, Node.js) as per project methodology
-- Must use the **dark theme** color palette defined in Section 4.1
-- Font stack: **Inter** (UI) and **JetBrains Mono** (code/stats)
-- Must be **responsive** (mobile, tablet, desktop)
-- Must handle **rate limits** from third-party platform APIs gracefully
-- Must be a **single-page application (SPA)** using React Router for client-side navigation
-- Project is part of an academic curriculum; must be completed within the semester timeline
-- All authenticated pages share a consistent sidebar layout component
+- The frontend shall be a **single-page application** using React Router.
+- The frontend shall use **TypeScript**; the backend shall use **TypeScript** and Prisma.
+- Identity shall be delegated to **Clerk**. CPFolio shall not store passwords or implement its own credential flows.
+- The API shall be stateless with respect to sessions; every protected request shall carry a Clerk-issued Bearer token.
+- The database shall be **PostgreSQL** accessed through Prisma. Direct SQL is permitted only for migrations or diagnostics.
+- The UI shall default to the **dark theme** defined in Section 4.1 and shall offer a light theme.
+- The UI shall be **responsive** across mobile, tablet, and desktop.
+- The system shall respect third-party **rate limits** with per-platform throttling and retry with backoff.
+- Scheduled jobs shall run in exactly **one** API instance. Horizontal scaling of the API requires moving cron jobs to a dedicated worker.
+- The system shall operate within the configured provider quotas. On the Neon Free plan these are 100 CU-hours and 1 GB of storage per project; exceeding them suspends compute or blocks writes.
+- The project is academic and shall be completed within the semester timeline.
 
 ### 2.6 Assumptions & Dependencies
 
-- Third-party platforms provide public APIs or scrape-able profile pages
-- Users have accounts on at least one supported coding platform
-- The system relies on an internet connection to fetch live data
-- No real-time collaboration features are required
-- The app uses a client-side routing or server-rendered multi-page approach
+- Supported platforms expose public APIs or scrape-able public profile pages.
+- Users have accounts on at least one supported platform and provide valid handles.
+- The system requires an internet connection to synchronize live data.
+- Clerk, Neon, and Resend remain available and within quota.
+- Public platform pages keep a stable enough structure for scraping; breakage is handled as a recoverable sync error.
+- No real-time collaboration or push-notification infrastructure is required.
+- Recruiters access portfolios through shared links without authentication.
 
 ---
 
@@ -163,162 +224,234 @@ The major functions of **CPFolio** are aligned with the project's specific aims:
 
 ### 3.1 Functional Requirements
 
-#### FR-01: User Authentication (Login / Sign Up)
+#### FR-01: Identity and Authentication
+
 | ID | Requirement |
-|----|-------------|
-| FR-01.1 | The system shall allow users to sign up using email + password with validation |
-| FR-01.2 | The system shall allow users to sign in via Google OAuth |
-| FR-01.3 | The system shall allow users to sign in via GitHub OAuth |
-| FR-01.4 | The system shall support password reset via email ("Forgot password?" link) |
-| FR-01.5 | The system shall maintain session state (JWT or cookie-based) |
-| FR-01.6 | The login page shall show platform tags (LeetCode, Codeforces, HackerRank, CodeChef, AtCoder) |
-| FR-01.7 | The login page shall display a testimonial card |
-| FR-01.8 | The login page shall have a link "Don't have an account? Create one free" |
-| FR-01.9 | The login page shall show a security badge ("Secured with 256-bit SSL encryption") |
-| FR-01.10 | The password input shall have a show/hide toggle (eye icon) |
+|---|---|
+| FR-01.1 | The system shall delegate sign-up, sign-in, password reset, and credential storage to Clerk. |
+| FR-01.2 | The system shall support email/password sign-in when enabled in the Clerk instance. |
+| FR-01.3 | The system shall support Google OAuth sign-in when enabled in the Clerk instance. |
+| FR-01.4 | The system shall support GitHub OAuth sign-in when enabled in the Clerk instance. |
+| FR-01.5 | The system shall maintain session state through Clerk and shall not issue its own session cookies. |
+| FR-01.6 | The system shall verify the Clerk session token on every protected API request and shall reject missing, invalid, or expired tokens with HTTP 401. |
+| FR-01.7 | The system shall create a local user record on the first authenticated request if none exists (lazy provisioning). |
+| FR-01.8 | The system shall process signed Clerk `user.created`, `user.updated`, and `user.deleted` webhooks when a webhook secret is configured. |
+| FR-01.9 | The frontend shall redirect unauthenticated users away from protected routes to the sign-in page. |
+| FR-01.10 | The frontend shall redirect authenticated users away from sign-in and sign-up pages to the dashboard. |
+| FR-01.11 | The sign-in and sign-up screens shall display the CPFolio theme and a security indicator. |
 
 #### FR-02: Platform Connection
-| ID | Requirement |
-|----|-------------|
-| FR-02.1 | The system shall allow users to connect LeetCode profile by providing username |
-| FR-02.2 | The system shall allow users to connect Codeforces handle |
-| FR-02.3 | The system shall allow users to connect HackerRank profile |
-| FR-02.4 | The system shall allow users to connect CodeChef handle |
-| FR-02.5 | The system shall allow users to connect AtCoder handle |
-| FR-02.6 | The system shall allow users to connect GeeksForGeeks profile |
-| FR-02.7 | The system shall allow users to connect GitHub profile (via OAuth) |
-| FR-02.8 | The system shall let users disconnect any platform at any time |
-| FR-02.9 | The system shall validate that a connected handle/profile exists before saving |
-| FR-02.10 | The platform connection UI shall have filter buttons (Codeforces, Codechef, Atcoder, Hackerrank) |
 
-#### FR-03: Data Aggregation & Sync
 | ID | Requirement |
-|----|-------------|
-| FR-03.1 | The system shall fetch problems solved count from each connected platform |
-| FR-03.2 | The system shall fetch current rating from competitive programming platforms |
-| FR-03.3 | The system shall fetch global/world rank per platform |
-| FR-03.4 | The system shall calculate a combined total of problems solved across all platforms |
-| FR-03.5 | The system shall track daily submission activity to compute streak |
-| FR-03.6 | The system shall cache fetched data with configurable refresh intervals |
-| FR-03.7 | The system shall display the number of connected platforms |
+|---|---|
+| FR-02.1 | The system shall support connecting a LeetCode profile by username. |
+| FR-02.2 | The system shall support connecting a Codeforces handle. |
+| FR-02.3 | The system shall support connecting a HackerRank profile. |
+| FR-02.4 | The system shall support connecting a CodeChef handle. |
+| FR-02.5 | The system shall support connecting an AtCoder handle. |
+| FR-02.6 | The system shall support connecting a GeeksforGeeks profile. |
+| FR-02.7 | The system shall support connecting a GitHub username. |
+| FR-02.8 | The system shall support connecting a Toph handle. |
+| FR-02.9 | The system shall validate that a handle exists on the platform before saving the connection. |
+| FR-02.10 | The system shall allow at most one connection per platform per user. |
+| FR-02.11 | The system shall allow a user to disconnect any platform at any time. |
+| FR-02.12 | The system shall list all connections with their platform, handle, connection state, and last synchronization time. |
+| FR-02.13 | The connection UI shall let the user filter platforms by name. |
+
+#### FR-03: Data Aggregation and Synchronization
+
+| ID | Requirement |
+|---|---|
+| FR-03.1 | The system shall fetch the total problems solved from each connected platform where the platform exposes it. |
+| FR-03.2 | The system shall fetch the current and maximum rating from each rated platform. |
+| FR-03.3 | The system shall fetch the global or platform rank where available. |
+| FR-03.4 | The system shall fetch current and best streaks, or derive them from submission history. |
+| FR-03.5 | The system shall fetch daily submission activity for heatmaps. |
+| FR-03.6 | The system shall fetch difficulty distribution (easy/medium/hard) and topic distribution where available. |
+| FR-03.7 | The system shall fetch or derive rating history over time. |
+| FR-03.8 | The system shall compute a combined total of problems solved across all connected platforms. |
+| FR-03.9 | The system shall compute earned points as `0.5 × average(non-zero platform ratings) + 0.25 × totalSolved + 0.25 × maxStreak`. |
+| FR-03.10 | The system shall synchronize all users with at least one connected platform every 30 minutes. |
+| FR-03.11 | The system shall allow an authenticated user to trigger a manual synchronization of their own connections. |
+| FR-03.12 | The system shall apply per-platform request throttling and retry failed requests with exponential backoff, up to a configured maximum. |
+| FR-03.13 | The system shall isolate failures so that one platform's error does not abort synchronization of other platforms or users. |
+| FR-03.14 | The system shall record the last successful synchronization time per connection. |
+| FR-03.15 | The system shall deduplicate daily submissions and rating-history entries using unique constraints. |
+| FR-03.16 | The system shall cache read responses for portfolio and leaderboard data for a bounded interval (currently 60 seconds). |
 
 #### FR-04: Dashboard (Authenticated Home)
-| ID | Requirement |
-|----|-------------|
-| FR-04.1 | The dashboard shall have a fixed **sidebar** with navigation items: Dashboard, My Portfolio, Leaderboard, Contests (with notification badge), Platforms, Settings |
-| FR-04.2 | The sidebar shall show the logged-in user's avatar, name, plan info, and streak at the bottom |
-| FR-04.3 | The sidebar logo shall read "CODEFOLOI" |
-| FR-04.4 | The dashboard header shall show a personalized greeting (e.g., "Good morning, Maruf") |
-| FR-04.5 | The dashboard shall display **4 metric cards** in a row: |
-| | - Total Solved (cyan, with weekly delta) |
-| | - Earned Points (purple, computed as `0.5*avg(all platform ratings) + 0.25*totalSolved + 0.25*maxStreak`) — replaces the CF Rating card |
-| | - Current Streak (orange, with best streak) |
-| | - Global Rank (red, with percentile, computed from the same score) |
-| FR-04.6 | The dashboard shall include an **Activity Heatmap** visualization. The heatmap must accurately reflect submission dates from platform APIs (correct timezone mapping, correct latest submission date) |
-| FR-04.7 | The dashboard shall include a **Platform Overview** section with progress bars per platform |
-| FR-04.8 | The dashboard shall have a "Share Portfolio" header button that copies the user's public portfolio URL to the clipboard |
 
-#### FR-05: Portfolio Page (Public Profile)
 | ID | Requirement |
-|----|-------------|
-| FR-05.1 | The portfolio page header shall show the CPFolio logo and navigation (Portfolios, Sign In) |
-| FR-05.2 | The portfolio shall display a profile hero: avatar, name, handle, bio, and badge tags |
-| FR-05.3 | The portfolio shall display a two-tier stats section: |
-| | - **Row 1 (global):** Total Problems Solved, Max Streak, Current Streak, Global Rank, Platforms Connected |
-| | - **Per-platform blocks:** For each connected platform, show Problem Solved, Max Rating + Current Rating, Current Streak + Max Streak, and a rating history line chart |
-| FR-05.4 | The portfolio shall display a **Topic Mastery** section with skill names and percentage progress bars |
-| FR-05.5 | The portfolio shall display an **Achievements & Badges** section with badge cards in a grid (e.g., "200+ Day Streak") |
-| FR-05.6 | The portfolio shall be publicly accessible without authentication |
-| FR-05.7 | The portfolio shall display a **rating history line chart** for each connected platform below its stat block |
+|---|---|
+| FR-04.1 | The dashboard shall be available only to authenticated users. |
+| FR-04.2 | The dashboard shall display four metric cards: Total Solved, Earned Points, Current Streak (with best streak), and Global Rank. |
+| FR-04.3 | The dashboard shall display an activity heatmap derived from daily submission data. |
+| FR-04.4 | The dashboard shall display a platform overview with progress indicators per connected platform. |
+| FR-04.5 | The dashboard shall display a personalized greeting. |
+| FR-04.6 | The dashboard shall provide a "Share Portfolio" action that copies the user's public portfolio URL to the clipboard. |
+| FR-04.7 | The navigation shell shall show a dynamic Contests badge reflecting upcoming contests. |
+| FR-04.8 | The dashboard shall handle the empty state in which the user has no connected platforms. |
+
+#### FR-05: Public Portfolio
+
+| ID | Requirement |
+|---|---|
+| FR-05.1 | The system shall expose a public portfolio at `/portfolio/:cpfolioId` without requiring authentication. |
+| FR-05.2 | The system shall expose unauthenticated API endpoints for portfolio data, per-platform rating history, and activity history. |
+| FR-05.3 | The portfolio shall display a profile hero with avatar, display name, handle, bio, and badge tags. |
+| FR-05.4 | The portfolio shall display global statistics: total solved, maximum streak, current streak, global rank, and platforms connected. |
+| FR-05.5 | The portfolio shall display one block per connected platform with problems solved, maximum and current rating, current and maximum streak, and a rating-history chart. |
+| FR-05.6 | The portfolio shall display topic mastery as labelled progress bars. |
+| FR-05.7 | The portfolio shall display achievements and badges. |
+| FR-05.8 | The portfolio shall return a not-found response for an unknown CPFolio ID. |
+| FR-05.9 | The portfolio shall be reachable from a shared link and shall not leak private account data such as email. |
 
 #### FR-06: Leaderboard
-| ID | Requirement |
-|----|-------------|
-| FR-06.1 | The leaderboard shall display a **podium** showing the top 3 users (Gold #1, Silver #2, Bronze #3) |
-| FR-06.2 | The #1 rank shall have a crown icon and be visually elevated |
-| FR-06.3 | The system shall provide a **search input** to find coders by name |
-| FR-06.4 | The system shall provide **filter tabs**: Global, LeetCode, Codeforces, CodeChef |
-| FR-06.5 | The leaderboard shall display a **table** with columns: Rank, Coder (avatar + name), Score, Solved, CF Rating, Streak, Change. The Score column shall be computed as `0.5*avg(all platform ratings) + 0.25*totalSolved + 0.25*maxStreak` |
-| FR-06.6 | The current user's row shall be highlighted with a cyan border/background |
-| FR-06.7 | Rank change shall be color-coded: green for positive (+2), red for negative (-1), gray for no change (0) |
-| FR-06.8 | The header shall state "Updated every 15 minutes" |
-| FR-06.9 | When a platform-specific filter tab is selected, the leaderboard shall sort users by that platform's rating (descending), not by global score |
 
-#### FR-07: Contests Calendar & Reminders
 | ID | Requirement |
-|----|-------------|
-| FR-07.1 | The contests page shall have **filter buttons**: All Contests, LeetCode, Codeforces |
-| FR-07.2 | Each contest card shall display: platform indicator dot, contest name, description, countdown timer, duration, date/time |
-| FR-07.3 | Each contest card shall have "Set Reminder" and "Register" buttons |
-| FR-07.4 | The system shall show an "Enable Reminders" toggle button in the header |
-| FR-07.5 | The system shall display an info bar when reminders are enabled, stating "Email + Push reminders are enabled. You'll be notified 1 hour before each contest" |
-| FR-07.6 | The info bar shall have a "Manage settings" link that navigates to the Settings page with the correct panel open |
-| FR-07.7 | The sidebar Contests link shall show a dynamic notification badge with the count of unseen/upcoming contests |
+|---|---|
+| FR-06.1 | The leaderboard shall display a podium for the top three users, with the first rank visually elevated. |
+| FR-06.2 | The leaderboard shall display a paginated table with rank, coder, score, solved count, rating, streak, and rank change. |
+| FR-06.3 | The system shall allow searching coders by display name or CPFolio ID. |
+| FR-06.4 | The system shall provide a global view and per-platform views. |
+| FR-06.5 | When a platform view is selected, the system shall sort by that platform's rating in descending order and exclude users without a rating on that platform. |
+| FR-06.6 | The global view shall sort by earned points, then by total solved. |
+| FR-06.7 | The leaderboard shall highlight the current user's row when the user is authenticated. |
+| FR-06.8 | Rank change shall be color-coded: improvement, decline, and no change. |
+| FR-06.9 | The system shall persist the last observed rank per user to compute rank change. |
+| FR-06.10 | The leaderboard shall state the data refresh behaviour and shall not claim a refresh rate faster than the synchronization interval. |
+
+#### FR-07: Contests and Reminders
+
+| ID | Requirement |
+|---|---|
+| FR-07.1 | The system shall list upcoming contests from Codeforces, LeetCode, and CodeChef. |
+| FR-07.2 | The contests page shall provide filters for all contests and for each supported contest platform. |
+| FR-07.3 | Each contest card shall display the platform, name, description, start time, duration, and a live countdown. |
+| FR-07.4 | The system shall allow an authenticated user to set one reminder per contest; the reminder time shall be one hour before the contest start. |
+| FR-07.5 | The system shall allow the user to remove a reminder. |
+| FR-07.6 | The system shall process due reminders at a bounded interval (currently every 5 minutes) and send one email per reminder through Resend. |
+| FR-07.7 | The system shall mark a reminder as sent after successful processing and shall not resend it. |
+| FR-07.8 | The system shall refresh the contest catalogue periodically (currently every 2 hours). |
+| FR-07.9 | The contests page shall display an informational bar and a link to reminder settings when reminders are enabled. |
 
 #### FR-08: Platform-Specific Dashboard
-| ID | Requirement |
-|----|-------------|
-| FR-08.1 | The platforms page shall have **filter buttons** to switch between connected platforms |
-| FR-08.2 | The page shall display metric cards: Total Questions (green), Total Active Days (green) |
-| FR-08.3 | The page shall display an **Activity Heatmap** visualization |
-| FR-08.4 | The page shall display **Contest Ratings** with current rank and max rating. The displayed rating shall correspond to the currently selected platform (not always Codeforces) |
-| FR-08.5 | The page shall display **Topic Wise Distribution** as horizontal bars |
 
-#### FR-09: Settings Page
 | ID | Requirement |
-|----|-------------|
-| FR-09.1 | The settings page shall have **tab navigation**: Basic Info, Profile Details, Platforms, Account |
-| FR-09.2 | The Account tab (default active) shall display an "Accounts" panel |
-| FR-09.3 | The Account panel shall show **Account Information**: CPFolio ID (editable), Email |
-| FR-09.4 | The Account panel shall provide an **Update Password** section with fields: Original Password, New Password, Confirm Password |
-| FR-09.5 | The Account panel shall have action buttons: **Delete** (red) and **Save** (green). The Profile Details tab shall include a Save button that persists badge selections and social links |
-| FR-09.6 | The system shall persist the user's selected badge tags (badges array) and display them on the portfolio page |
+|---|---|
+| FR-08.1 | The platforms page shall let the user switch between connected platforms. |
+| FR-08.2 | The page shall display total questions solved and total active days for the selected platform. |
+| FR-08.3 | The page shall display an activity heatmap for the selected platform. |
+| FR-08.4 | The page shall display current and maximum contest rating for the selected platform. |
+| FR-08.5 | The page shall display topic-wise distribution as horizontal bars. |
+| FR-08.6 | The page shall handle a platform with no data without rendering broken charts. |
 
-#### FR-10: Landing Page (Public Homepage)
-| ID | Requirement |
-|----|-------------|
-| FR-10.1 | The homepage shall have a **fixed navbar** with: CPFolio logo, nav links (Features, Leaderboard, Pricing, Blog), CTA buttons (Sign In, Get Started) |
-| FR-10.2 | The navbar logo shall have a gradient background and "Build Your Digital Portfolio" tagline |
-| FR-10.3 | The **Hero section** shall include: a "Your Coding Career, Supercharged" pill badge, headline "One Dashboard for Your Entire Coding Journey", subtext, and two CTAs ("Generate My Portfolio", "Watch Demo") |
-| FR-10.4 | The Hero section shall include a **stats row**: 50,000+ Active Coders, 8 Platforms Integrated, 2.4M+ Submissions Tracked |
-| FR-10.5 | The homepage shall display a **Demo Profile Preview** card (rotated -1deg) showing: avatar, name (Maruf Hossain), handle, badges, action buttons (Share Portfolio, Export PDF), and metrics dashboard |
-| FR-10.6 | The **Features section** shall display 3 feature cards: Multi-Platform Sync, Deep Analytics, Contest Reminders |
-| FR-10.7 | The Features section shall include an **Integrated Platforms strip** listing: LeetCode, Codeforces, HackerRank, CodeChef, AtCoder, GeeksForGeeks, GitHub |
-| FR-10.8 | The homepage shall include a **Social Proof section** with trust metrics: #1 Coder Portfolio Tool, 99% Uptime SLA, 4.9 User Rating, 340+ Recruiters |
-| FR-10.9 | The homepage shall include a **Bottom CTA** section: "Ready to boost your coding career?", [Start Building Your Portfolio], "Free forever - No credit card required" |
-| FR-10.10 | The homepage shall have a **Footer** with: product links (Dashboard, Portfolio, Leaderboard, Contests), company links (About, Blog, Careers, Privacy), branding, and academic credits |
+#### FR-09: Settings
 
-#### FR-11: Academic Credits (Footer Section)
 | ID | Requirement |
-|----|-------------|
-| FR-11.1 | The footer shall have a "Meet us" section |
-| FR-11.2 | The "Meet us" section shall show **Supervisor**: Dr. AHM Kamal, Professor, Computer Science and Engineering, kamal@jkkniu.edu.bd, +8801732226402 |
-| FR-11.3 | The "Meet us" section shall show **Developer**: MD. Maruf Hossain, Session 2021-2022, CSE Department, marufhussain745@gmail.com, +8801831710007 |
-| FR-11.4 | Each credit card shall include an avatar image |
+|---|---|
+| FR-09.1 | The settings page shall provide tabs: Basic Info, Profile Details, Platforms, and Account. |
+| FR-09.2 | The user shall be able to edit display name, CPFolio ID, bio, avatar URL, badges, and social links. |
+| FR-09.3 | The system shall persist badge selections and display them on the portfolio. |
+| FR-09.4 | The Account tab shall display the CPFolio ID and the email address associated with the Clerk account. |
+| FR-09.5 | Password and credential management shall be delegated to Clerk; the application shall link to Clerk's account management rather than collecting passwords. |
+| FR-09.6 | The user shall be able to delete the account, which shall cascade to connections, statistics, submissions, rating history, reminders, and leaderboard cache. |
+| FR-09.7 | The Platforms tab shall allow connecting and disconnecting platforms. |
+| FR-09.8 | The system shall validate profile updates and return field-level errors. |
 
-#### FR-12: Portfolio Sharing & Export
+#### FR-10: Landing and Informational Pages
+
 | ID | Requirement |
-|----|-------------|
-| FR-12.1 | The system shall provide a "Share Portfolio" button that copies or opens the portfolio URL |
-| FR-12.2 | The system shall provide an "Export PDF" button to download the portfolio as a PDF |
-| FR-12.3 | Both buttons shall be available on the demo preview card and the portfolio page |
+|---|---|
+| FR-10.1 | The landing page shall provide a fixed navigation bar with logo, links to Features, Leaderboard, Pricing, and Blog, and sign-in/get-started actions. |
+| FR-10.2 | The landing page shall include a hero section with headline, supporting text, and calls to action. |
+| FR-10.3 | The landing page shall include a demo portfolio preview with representative metrics. |
+| FR-10.4 | The landing page shall describe the main features and list the integrated platforms. |
+| FR-10.5 | The landing page shall include social-proof and bottom call-to-action sections. |
+| FR-10.6 | The footer shall include product links, company links, branding, academic credits, and a copyright notice. |
+| FR-10.7 | The system shall provide informational Pricing and Blog pages linked from the landing page. |
+
+#### FR-11: Academic Credits
+
+| ID | Requirement |
+|---|---|
+| FR-11.1 | The footer shall include a "Meet us" section. |
+| FR-11.2 | The section shall identify the supervisor: Dr. A.H.M. Kamal, Professor, Department of Computer Science and Engineering, JKKNIU, with institutional contact details. |
+| FR-11.3 | The section shall identify the developer: MD. Maruf Hossain, Session 2021–22, Department of Computer Science and Engineering, with contact details. |
+| FR-11.4 | Each credit entry shall include an avatar image. |
+
+#### FR-12: Sharing and Export
+
+| ID | Requirement |
+|---|---|
+| FR-12.1 | The system shall provide a "Share Portfolio" action that copies the public portfolio URL. |
+| FR-12.2 | The system shall provide an "Export PDF" action that renders the portfolio to a downloadable PDF in the browser. |
+| FR-12.3 | Both actions shall be available from the dashboard and the portfolio page. |
+| FR-12.4 | PDF export shall not require a server round trip. |
+
+#### FR-13: Health, Logging, and Operational Endpoints
+
+| ID | Requirement |
+|---|---|
+| FR-13.1 | The system shall expose a public health endpoint returning service status. |
+| FR-13.2 | The system shall log each HTTP request with method, path, and status code. |
+| FR-13.3 | The system shall restrict cross-origin requests to an allowlist configured through environment variables. |
+| FR-13.4 | The system shall return JSON error responses and shall not expose stack traces to clients. |
+| FR-13.5 | The system shall reject requests whose body or query fails schema validation with HTTP 400. |
 
 ### 3.2 Non-Functional Requirements
 
 | ID | Requirement | Category |
-|----|-------------|----------|
-| NFR-01 | The system shall load the homepage within 3 seconds on a standard broadband connection | Performance |
-| NFR-02 | The system shall be available 99% uptime (SLA) | Reliability |
-| NFR-03 | The system shall use HTTPS for all communications | Security |
-| NFR-04 | Passwords shall be hashed using bcrypt or equivalent | Security |
-| NFR-05 | API rate limiting shall be implemented to prevent abuse | Security |
-| NFR-06 | The UI shall be responsive across mobile (320px), tablet (768px), and desktop (1280px+) | Usability |
-| NFR-07 | The system shall follow the defined dark theme color palette consistently | Consistency |
-| NFR-08 | The system shall handle third-party API failures gracefully with user-friendly error messages | Reliability |
-| NFR-09 | The system shall support screen readers via semantic HTML and ARIA labels | Accessibility |
-| NFR-10 | The system shall be deployable via CI/CD pipeline | Maintainability |
-| NFR-11 | Sidebar navigation items shall highlight the active page with accent color | Usability |
-| NFR-12 | Countdown timers on contest cards shall update in real-time | Performance |
+|---|---|---|
+| NFR-01 | The landing page shall become interactive within 3 seconds on a standard broadband connection. | Performance |
+| NFR-02 | Cached API reads (portfolio, leaderboard) should complete within 500 ms at the 95th percentile. | Performance |
+| NFR-03 | The system shall target 99% availability during the evaluation period; the chosen hosting tier must be able to support that target. | Reliability |
+| NFR-04 | All client–server communication shall use HTTPS in production. | Security |
+| NFR-05 | CPFolio shall not store passwords or password hashes; credentials shall remain with Clerk. | Security |
+| NFR-06 | Protected API routes shall reject requests without a valid Clerk token. | Security |
+| NFR-07 | Public API endpoints shall be rate-limited to prevent abuse. | Security |
+| NFR-08 | The UI shall be responsive at 320 px, 768 px, and 1280 px and above. | Usability |
+| NFR-09 | The UI shall apply the defined color palette and typography consistently in dark and light modes. | Consistency |
+| NFR-10 | Third-party failures shall be logged and surfaced as user-friendly states rather than unhandled errors. | Reliability |
+| NFR-11 | The UI shall use semantic HTML and ARIA labels to support assistive technologies. | Accessibility |
+| NFR-12 | The system shall be deployable through a repeatable build and deploy process. | Maintainability |
+| NFR-13 | Navigation shall highlight the active page. | Usability |
+| NFR-14 | Contest countdowns shall update at least once per second without a full page reload. | Performance |
+| NFR-15 | The system shall operate within provider quotas: Neon Free (100 CU-hours and 1 GB storage per project), Clerk Hobby (50,000 MRU), and Resend Free (3,000 emails/month, 100/day). Exceeding a quota shall be treated as a capacity incident, not silent failure. | Operability |
+| NFR-16 | The system shall maintain referential integrity through database constraints and cascading deletes. | Data integrity |
+| NFR-17 | Scheduled jobs shall be idempotent where possible and shall not create duplicate submissions, rating entries, or reminders. | Reliability |
+| NFR-18 | Logs shall record synchronization outcomes and errors sufficiently to diagnose a failing platform. | Observability |
+
+### 3.3 Requirement Traceability (as of v3.0, 27 November 2026)
+
+Status reflects the codebase at this revision; details are in `docs/status.md`.
+
+| Requirement group | Status | Evidence / note |
+|---|---|---|
+| FR-01 Identity | Implemented | Clerk components, `clerkAuth` middleware, Clerk webhook handler |
+| FR-02 Platform connection | Implemented | `routes/platforms.ts`, 8 fetchers |
+| FR-03 Aggregation and sync | Partial | Sync, throttling, retries, and dedupe exist; GitHub runs unauthenticated and is capped at 60 requests/hour |
+| FR-04 Dashboard | Implemented | Dashboard page and `/api/stats/dashboard` |
+| FR-05 Public portfolio | Implemented | Public routes under `/api/user/portfolio` |
+| FR-06 Leaderboard | Partial | Ranking and caching work; the read path also writes rank cache, and search scans the user table |
+| FR-07 Contests and reminders | Implemented | Codeforces, LeetCode, CodeChef; Resend email |
+| FR-08 Platform dashboard | Implemented | `/api/stats/platform/:platform` and rating history |
+| FR-09 Settings | Partial | Profile, badges, platforms, deletion work; password management is delegated to Clerk and not embedded |
+| FR-10 Landing and informational pages | Implemented | Landing, Pricing, Blog |
+| FR-11 Academic credits | Implemented | Footer credit cards |
+| FR-12 Sharing and export | Implemented | Clipboard share and client-side PDF export |
+| FR-13 Health and operations | Partial | Health, logging, CORS, validation exist; public API rate limiting does not |
+| NFR-01, NFR-02 | Not measured | No performance test or benchmark recorded |
+| NFR-03 | Not met | Not yet deployed; free tiers cannot guarantee 99% |
+| NFR-04 | Partial | Depends on deployment configuration |
+| NFR-05, NFR-06 | Implemented | Clerk-delegated credentials; Bearer verification |
+| NFR-07 | Not implemented | No rate limiter on CPFolio's own API |
+| NFR-08, NFR-09, NFR-13, NFR-14 | Implemented | Responsive layout, theme variables, active navigation, one-second countdowns |
+| NFR-11 | Partial | Some ARIA attributes present; no full accessibility audit |
+| NFR-10, NFR-18 | Partial | Errors are logged; user-facing error coverage is uneven |
+| NFR-12 | Partial | Build scripts exist; production deployment pending |
+| NFR-15 | Partial | Current Neon project is on the Free plan; cron keeps compute awake |
+| NFR-16, NFR-17 | Implemented | Prisma relations, cascades, unique constraints, `skipDuplicates` |
 
 ---
 
@@ -326,534 +459,251 @@ The major functions of **CPFolio** are aligned with the project's specific aims:
 
 ### 4.1 Color Palette
 
-| Color Name | Hex Code | Usage |
-|------------|----------|-------|
-| App Background | `#090d14` | Main page background (authenticated pages) |
-| Primary Dark | `#0a0f1a` | Homepage background |
-| Panel Background | `#121927` | Card and section backgrounds |
-| Card Background | `#1a2235` | Sidebar, cards, inputs |
-| Sidebar Background | `#0c121e` | Sidebar panel |
-| Input Background | `#1a1a1a` | Form input fields |
-| Accent Cyan | `#13d4f1` | CTAs, active nav items, key metrics, interactive elements |
-| Text Muted | `#8f9bb3` | Secondary text, labels, hints |
-| Border Dim | `rgba(255, 255, 255, 0.05)` | Subtle borders |
-| Border Strong | `rgba(255, 255, 255, 0.1)` | Visible borders |
-| Gold | `#f59e0b` | #1 rank, gold accents |
-| Silver | `#cbd5e1` | #2 rank |
-| Bronze | `#d97706` | #3 rank |
-| Accent Green | `#10b981` | Success metrics, solved counts |
-| Accent Orange | `#f97316` | LeetCode indicator, streak |
-| Accent Purple | `#a855f7` | CF Rating, Codeforces |
+Colors are defined as CSS variables so that dark and light themes share one component stylesheet.
+
+| Color name | Hex | Usage |
+|---|---|---|
+| App background | `#090d14` | Main background (authenticated pages) |
+| Primary dark | `#0a0f1a` | Homepage background |
+| Panel background | `#121927` | Card and section backgrounds |
+| Card background | `#1a2235` | Sidebar, cards, inputs |
+| Sidebar background | `#0c121e` | Sidebar panel |
+| Accent cyan | `#13d4f1` | Calls to action, active navigation, key metrics |
+| Text muted | `#8f9bb3` | Secondary text, labels, hints |
+| Border dim | `rgba(255,255,255,0.05)` | Subtle borders |
+| Border strong | `rgba(255,255,255,0.10)` | Visible borders |
+| Gold | `#f59e0b` | First rank, gold accents |
+| Silver | `#cbd5e1` | Second rank |
+| Bronze | `#d97706` | Third rank |
+| Accent green | `#10b981` | Success metrics, solved counts |
+| Accent orange | `#f97316` | LeetCode indicator, streak |
+| Accent purple | `#a855f7` | Codeforces indicator |
 
 ### 4.2 Typography
 
 | Font | Usage | Fallback |
-|------|-------|----------|
+|---|---|---|
 | **Inter** | All UI text, body, navigation, buttons | sans-serif |
-| **JetBrains Mono** | Metrics, stats, ratings, code handles, timers, rank numbers | monospace |
+| **JetBrains Mono** | Metrics, ratings, handles, timers, rank numbers | monospace |
 
 ### 4.3 Iconography
 
-- Library: **Lucide Icons** (loaded via `https://unpkg.com/lucide@latest`)
-- Initialize with `lucide.createIcons()` on each page
-- Key icons used: `layout-grid`, `user`, `trophy`, `calendar`, `link`, `settings`, `zap`, `play-circle`, `layers`, `bar-chart-2`, `bell`, `mail`, `search`, `crown`, `star`, `shield-check`, `github`, `globe`, `arrow-right`, `eye-off`, `share-2`, `download`, `rocket`
+- Library: **Lucide React** (`lucide-react`), imported as components.
+- Icons are not loaded from a CDN and do not require runtime initialization.
+- Representative icons: `LayoutGrid`, `User`, `Trophy`, `Calendar`, `Link`, `Settings`, `Zap`, `PlayCircle`, `Layers`, `BarChart2`, `Bell`, `Mail`, `Search`, `Crown`, `Star`, `ShieldCheck`, `Github`, `Globe`, `ArrowRight`, `EyeOff`, `Share2`, `Download`, `Rocket`.
 
 ### 4.4 Page-by-Page UI Specification
 
-#### 4.4.1 Landing Page (homepage.html)
+The wireframes below are intent sketches, not pixel contracts. Spacing and exact copy may evolve without a requirements change.
+
+#### 4.4.1 Landing Page
 
 ```
 ┌─────────────────────────────────────────────┐
-│   Navbar (Fixed, glass-panel, blur)         │
-│   CF Logo + "CPFOLIO" + tagline           │
-│   [Features] [Leaderboard] [Pricing] [Blog] │
-│   [Sign In] [Get Started]                   │
+│ Navbar: logo + tagline                      │
+│ [Features] [Leaderboard] [Pricing] [Blog]   │
+│ [Sign In] [Get Started]                     │
 ├─────────────────────────────────────────────┤
-│   Hero Section (full-screen, bg image)      │
-│   Pill: "Your Coding Career, Supercharged"  │
-│   H1: "One Dashboard for Your Entire        │
-│        Coding Journey"                       │
-│   Subtext (aggregate LeetCode, Codeforces…) │
-│   [Generate My Portfolio] [Watch Demo]      │
-│   Stats: 50K+ Coders | 8 Platforms | 2.4M+  │
-│        Submissions                           │
+│ Hero: pill badge + headline + subtext       │
+│ [Generate My Portfolio] [Watch Demo]        │
+│ Stats: coders | platforms | submissions     │
 ├─────────────────────────────────────────────┤
-│   Demo Profile Preview (rotated -1deg)      │
-│   Profile Card:                             │
-│   Avatar + Name + Handle + Bio + Badges     │
-│   [Share Portfolio] [Export PDF]            │
-│   Metrics: Problems 3,172 | CF 1,409 |      │
-│   Streak 228 | Rank #5,016 | Platforms 8    │
+│ Demo portfolio preview (share / export PDF) │
 ├─────────────────────────────────────────────┤
-│   Features Section                          │
-│   "Everything In One Place"                 │
-│   3 cards: Multi-Platform Sync, Deep        │
-│   Analytics, Contest Reminders              │
-│   Integrated Platforms strip (grayscale)    │
+│ Features: sync, analytics, reminders        │
+│ Integrated platforms strip                  │
 ├─────────────────────────────────────────────┤
-│   Social Proof Section (card-bg)            │
-│   #1 Tool | 99% Uptime | 4.9 Rating |      │
-│   340+ Recruiters                           │
+│ Social proof + bottom CTA                   │
 ├─────────────────────────────────────────────┤
-│   Bottom CTA                                │
-│   "Ready to boost your coding career?"      │
-│   [Start Building Your Portfolio]           │
-│   "Free forever. No credit card required."  │
-├─────────────────────────────────────────────┤
-│   Footer                                    │
-│   CF Logo + description                     │
-│   Product: Dashboard, Portfolio, LB,        │
-│            Contests                         │
-│   Company: About, Blog, Careers, Privacy    │
-│   "Meet us": Supervisor + Developer cards   │
-│   Copyright © 2026 CPFolio                │
+│ Footer: product, company, "Meet us" credits │
 └─────────────────────────────────────────────┘
 ```
 
-#### 4.4.2 Login Page (loginPage.html)
+#### 4.4.2 Sign-In / Sign-Up
+
+Clerk renders the form; CPFolio supplies the surrounding layout and themed appearance.
 
 ```
-┌──────────────────────────────┬──────────────────────────────┐
-│  Left Panel (50%)            │  Right Panel (50%)           │
-│                              │                              │
-│  CF Logo + "CPFOLIO"      │  Card:                        │
-│  + tagline                   │  "Welcome back"              │
-│                              │  "Sign in to your CPFolio  │
-│  H1: "Your entire coding     │   account"                   │
-│       journey, unified."     │                              │
-│  Subtext (join 500+ devs…)   │  [GitHub] [Google] OAuth     │
-│                              │          — OR —              │
-│  Platform tags: LeetCode,    │  Email input (with mail icon)│
-│  Codeforces, HackerRank,     │  Password input (with lock   │
-│  CodeChef, AtCoder           │   icon + eye toggle)         │
-│                              │  [Forgot password?]          │
-│  Testimonial card:           │  [Sign In to CPFolio]      │
-│  "CPFolio helped me..."    │                              │
-│  Alex Rabbi - SDE @ Samsung  │  "Don't have an account?     │
-│                              │   Create one free ->"        │
-│                              │                              │
-│                              │  Security badge (SSL)        │
-└──────────────────────────────┴──────────────────────────────┘
+┌─────────────────────────────────────────────┐
+│              CPFolio logo                   │
+│   ┌───────────────────────────────────┐     │
+│   │ Clerk card                        │     │
+│   │ "Sign in to CPFolio"              │     │
+│   │ [Google] [GitHub]                 │     │
+│   │ ─────────── or ───────────        │     │
+│   │ Email                             │     │
+│   │ Password                          │     │
+│   │ [Forgot password?]                │     │
+│   │ [Continue]                        │     │
+│   │ "Don't have an account? Sign up"  │     │
+│   └───────────────────────────────────┘     │
+│   Security indicator                        │
+└─────────────────────────────────────────────┘
 ```
 
-#### 4.4.3 Dashboard (dashboard.html)
+#### 4.4.3 Dashboard
 
 ```
 ┌──────────────┬──────────────────────────────────────────────┐
-│  Sidebar     │  Main Content                                │
-│  (fixed 64)  │                                              │
-│              │  Header: "Good morning, Maruf"               │
-│  CF Logo     │           [Share Portfolio]                  │
-│  CODEFOLOI   │                                              │
-│              │  Metric Cards (4 columns):                   │
-│  [Dashboard] │  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐       │
-│  My Portfolio│  │Total │ │Earned│ │Streak│ │Global│       │
-│  Leaderboard │  │Solved│ │Points│ │147d  │ │Rank  │       │
-│  Contests [N]│  │1,847 │ │3,412 │ │Best: │ │#312  │       │
-│  Platforms   │  │+23/wk│ │pts   │ │203   │ │Top   │       │
-│  Settings    │  └──────┘ └──────┘ └──────┘ └───0.6%┘       │
-│              │                                              │
-│              │  ┌───────────────────────┐ ┌──────────────┐ │
-│              │  │ Activity Heatmap      │ │ Platform     │ │
-│              │  │ [Visualization Grid]  │ │ Overview     │ │
-│              │  │                       │ │ LC: 1,284 ██ │ │
-│              │  │                       │ │ CF: 1,347 ██ │ │
-│              │  └───────────────────────┘ └──────────────┘ │
-│  User Card   │                                              │
-│  (bottom)    │                                              │
+│ Sidebar      │ Top navbar: profile · theme · sign out       │
+│ logo         ├──────────────────────────────────────────────┤
+│              │ Greeting                    [Share Portfolio]│
+│ Dashboard    │                                              │
+│ My Portfolio │ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐          │
+│ Leaderboard  │ │Solved│ │Points│ │Streak│ │ Rank │          │
+│ Contests [N] │ └──────┘ └──────┘ └──────┘ └──────┘          │
+│ Platforms    │                                              │
+│ Settings     │ ┌───────────────────────┐ ┌────────────────┐ │
+│              │ │ Activity heatmap      │ │ Platform       │ │
+│              │ │                       │ │ overview       │ │
+│              │ └───────────────────────┘ └────────────────┘ │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-#### 4.4.4 Contests Page (contest.html)
+#### 4.4.4 Contests
 
 ```
 ┌──────────────┬──────────────────────────────────────────────┐
-│  Sidebar     │  Main Content                                │
-│  (same as    │                                              │
-│   dashboard) │  Header: "Upcoming Contests"                 │
-│              │          [Enable Reminders]                  │
-│  Contests    │                                              │
-│  (active)    │  Filter: [All Contests] [LeetCode] [CF]     │
-│              │                                              │
-│              │  Info Bar: Email + Push enabled ✓            │
-│              │  "Manage settings ->"                        │
-│              │                                              │
-│              │  Contest Card (grid 2 cols):                 │
-│              │  ┌─────────────────┐ ┌─────────────────┐    │
-│              │  │ ● LeetCode      │ │ ● Codeforces    │    │
-│              │  │ UPCOMING        │ │ UPCOMING        │    │
-│              │  │ Weekly 418      │ │ Round 927       │    │
-│              │  │ Standard 4-prob │ │ Standard round  │    │
-│              │  │                 │ │                 │    │
-│              │  │ Starts: 2d 14h  │ │ Starts: 4d 2h   │    │
-│              │  │ 22m             │ │                 │    │
-│              │  │ Duration: 90min │ │ Duration: 2h    │    │
-│              │  │ Date: Sun 8AM   │ │ Date: Wed 6PM   │    │
-│              │  │                 │ │                 │    │
-│              │  │ [Set Reminder]  │ │ [Set Reminder]  │    │
-│              │  │ [Register]      │ │ [Register]      │    │
-│              │  └─────────────────┘ └─────────────────┘    │
-│              │                                              │
+│ Sidebar      │ "Upcoming Contests"      [Enable Reminders]  │
+│ Contests     │ Filters: All · LeetCode · Codeforces · CC    │
+│ (active)     │ Info bar: reminders enabled · Manage settings│
+│              │ ┌─────────────────┐ ┌─────────────────┐      │
+│              │ │ platform · name │ │ platform · name │      │
+│              │ │ countdown       │ │ countdown       │      │
+│              │ │ duration · date │ │ duration · date │      │
+│              │ │ [Reminder]      │ │ [Reminder]      │      │
+│              │ └─────────────────┘ └─────────────────┘      │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-#### 4.4.5 Leaderboard (leaderboard.html)
+#### 4.4.5 Leaderboard
 
 ```
 ┌──────────────┬──────────────────────────────────────────────┐
-│  Sidebar     │  Main Content                                │
+│ Sidebar      │ "Global Leaderboard"        [Search…]        │
+│ Leaderboard  │ Filters: Global · LeetCode · Codeforces · CC │
+│ (active)     │                                              │
+│              │            #2        #1        #3            │
+│              │ Podium     ...       👑...     ...           │
 │              │                                              │
-│  Leaderboard │  Header: "Global Leaderboard"                │
-│  (active)    │  "Updated every 15 minutes"  [Search...]     │
-│              │                                              │
-│              │  Filter: [Global] [LeetCode] [Codeforces] [CodeChef] │
-│              │                                              │
-│              │  Podium:                                     │
-│              │    #2          👑 #1           #3             │
-│              │   Maruf      CodeMaster_X   AlgoKing_99      │
-│              │   3,912 pts   4,847 pts      3,654 pts       │
-│              │                                              │
-│              │  Table:                                      │
-│              │  # │ Coder       │ Score│Solved│CF  │Str│Chg│
-│              │  ──┼─────────────┼──────┼──────┼────┼───┼───┤
-│              │  4 │Alex_Coder   │ 3,412│1,847 │2,15│147│+2 │
-│              │  5 │devNinja_Pro │ 3,201│1,622 │2,06│89d│ -1│
-│              │  6 │ByteWizard42 │ 3,087│1,544 │2,01│201│ 0 │
-│              │                                              │
+│              │ # │ Coder │ Score │ Solved │ Rating │ Streak │
+│              │ ──┼───────┼───────┼────────┼────────┼────────│
+│              │ 4 │ ...   │ ...   │ ...    │ ...    │ ...    │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-#### 4.4.6 Platforms Page (platforms.html)
+#### 4.4.6 Platforms
 
 ```
 ┌──────────────┬──────────────────────────────────────────────┐
-│  Sidebar     │  Main Content                                │
-│              │                                              │
-│  Platforms   │  Filter: [Codeforces] [Codechef] [Atcoder]  │
-│  (active)    │          [Hackerrank]                        │
-│              │                                              │
-│              │  ┌──────────┐ ┌──────────┐ ┌────────────────┐│
-│              │  │Total     │ │Total     │ │ Activity       ││
-│              │  │Questions │ │Active    │ │ Heatmap        ││
-│              │  │  2,072   │ │ Days     │ │ [Visualization]││
-│              │  │          │ │  772     │ │                ││
-│              │  └──────────┘ └──────────┘ └────────────────┘│
-│              │                                              │
-│              │  ┌──────────────────┐ ┌────────────────────┐ │
-│              │  │ Contest Ratings  │ │ Topic Wise         │ │
-│              │  │                  │ │ Distribution       │ │
-│              │  │ Pupil 1303       │ │ ████████████ 75%   │ │
-│              │  │ (max: 1409)      │ │ ████████     60%   │ │
-│              │  │                  │ │ ██████       50%   │ │
-│              │  └──────────────────┘ └────────────────────┘ │
+│ Sidebar      │ Filters: [platform] [platform] [platform]    │
+│ Platforms    │ ┌──────────┐ ┌──────────┐ ┌────────────────┐ │
+│ (active)     │ │Questions │ │Active    │ │ Activity       │ │
+│              │ │          │ │days      │ │ heatmap        │ │
+│              │ └──────────┘ └──────────┘ └────────────────┘ │
+│              │ ┌──────────────────┐ ┌────────────────────┐  │
+│              │ │ Contest ratings  │ │ Topic distribution │  │
+│              │ └──────────────────┘ └────────────────────┘  │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-#### 4.4.7 Portfolio Page (portfolio.html)
+#### 4.4.7 Portfolio (Public)
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Header: CF Logo + CODEFOLOI  [Portfolios] [Sign In]       │
+│ Header: logo · [Portfolios] [Sign In]                       │
 ├─────────────────────────────────────────────────────────────┤
-│  Profile Hero:                                              │
-│  [Avatar] Maruf Hossain                                     │
-│           @maruf_codes • Full Stack Dev • CP                │
-│           [Competitive Programmer] [Open Source]            │
+│ Profile hero: avatar · name · handle · bio · badges         │
 ├─────────────────────────────────────────────────────────────┤
-│  Global Stats Bar (5 columns):                              │
-│  3,172    228      147      #5,016    8                     │
-│  Total    Max      Current  Global    Platforms             │
-│  Solved   Steak    Streak   Rank      Connected             │
+│ Global stats: solved · max streak · current streak · rank   │
+│               · platforms                                    │
 ├─────────────────────────────────────────────────────────────┤
-│  Per-Platform Blocks (one per connected platform):          │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │  Codeforces                                          │   │
-│  │  Problems Solved: 1,347                              │   │
-│  │  Max Rating: 1,409  (Current: 1,303)                │   │
-│  │  Current Streak: 147d  (Max: 203d)                  │   │
-│  │  ┌──────────────────────────────────────────┐       │   │
-│  │  │ Rating History Line Chart                │       │   │
-│  │  │ ╱╲    ╱╲    ╱╲                           │       │   │
-│  │  │╱  ╲  ╱  ╲  ╱  ╲                         │       │   │
-│  │  │    ╲╱    ╲╱    ╲                        │       │   │
-│  │  └──────────────────────────────────────────┘       │   │
-│  └─────────────────────────────────────────────────────┘   │
-├────────────────────────────────┬────────────────────────────┤
-│  Topic Mastery                 │ Achievements & Badges      │
-│                                │                            │
-│  DP          ██████████ 92%    │ ┌────┐ ┌────┐ ┌────┐     │
-│  Arrays      █████████  85%    │ │★   │ │★   │ │★   │     │
-│  Graphs      ████████   78%    │ │200+│ │500+│ │1000│     │
-│  Strings     ███████    70%    │ │Strk│ │Solv│ │Solv│     │
-│                                │ └────┘ └────┘ └────┘     │
-└────────────────────────────────┴────────────────────────────┘
+│ Per-platform block (one per connection)                     │
+│   solved · max/current rating · current/max streak          │
+│   rating-history chart                                      │
+├───────────────────────────────┬─────────────────────────────┤
+│ Topic mastery (bars)          │ Achievements & badges       │
+└───────────────────────────────┴─────────────────────────────┘
 ```
 
-#### 4.4.8 Settings Page (settings.html)
+#### 4.4.8 Settings
 
 ```
 ┌──────────────┬──────────────────────────────────────────────┐
-│  Sidebar     │  Main Content                                │
-│              │                                              │
-│  Settings    │  Tabs: [Basic Info] [Profile Details]        │
-│  (active)    │        [Platforms] [Account]                 │
-│              │                                              │
-│              │  Panel: "Accounts"                           │
-│              │  ─────────────────────────────────────       │
-│              │  Account Information:                        │
-│              │  CPFolio Id: [Maruf_Hossain____] [Edit]   │
-│              │  Email:       [maruf...@gmail.com]          │
-│              │                                              │
-│              │  Update Password:                            │
-│              │  Original Pass: [********___________]        │
-│              │  New Password:  [new password_________]      │
-│              │  Confirm Pass:  [confirm password______]     │
-│              │                                              │
-│              │  [Delete (red)]     [Save (green)]          │
+│ Sidebar      │ Tabs: Basic Info · Profile Details ·         │
+│ Settings     │       Platforms · Account                    │
+│ (active)     │                                              │
+│              │ Account:                                     │
+│              │   CPFolio ID   [ editable ]                  │
+│              │   Email        (from Clerk, read-only)       │
+│              │   Password     [Manage in Clerk]             │
+│              │   [Delete account]                           │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
-### 4.5 Sidebar Navigation (Shared Across Authenticated Pages)
+### 4.5 Navigation Shell
 
-All authenticated pages (Dashboard, Portfolio, Leaderboard, Contests, Platforms, Settings) share a consistent sidebar:
+Authenticated pages share:
 
-```
-┌──────────────────┐
-│  CF              │  Logo with gradient + shadow glow
-│  CODEFOLOI       │
-│  Build your      │
-│  digital portf.  │
-│                  │
-│  ■ Dashboard     │  <-- active page highlighted
-│  ■ My Portfolio  │
-│  ■ Leaderboard   │
-│  ■ Contests [N]  │  Dynamic notification badge (cyan bg, count of upcoming contests)
-│  ■ Platforms     │
-│  ■ Settings      │
-│                  │
-│  ┌──────────────┐│
-│  │ Avatar + Name ││  Bottom user card
-│  │ 5 contests   ││
-│  └──────────────┘│
-└──────────────────┘
-```
+- A fixed **sidebar** with logo, Dashboard, My Portfolio, Leaderboard, Contests (dynamic badge), Platforms, and Settings; the active item is highlighted.
+- A top **navbar** with the user's avatar and name, a theme toggle, and a sign-out action.
+- A responsive collapse to a compact layout on small screens.
+
+Public pages (landing, portfolio, pricing, blog) use a public layout without the sidebar.
 
 ---
 
 ## 5. System Architecture
 
-### 5.1 High-Level Architecture (MERN)
+> Detailed stack, data model, API surface, and deployment configuration are maintained in [`docs/architecture.md`](./architecture.md). This section summarizes the architecture at the requirements level.
+
+### 5.1 High-Level Architecture
 
 ```
-┌───────────────────┐         ┌────────────────────────────────────────────┐
-│  React SPA        │  HTTP   │         Express.js REST API Server         │
-│  (Browser)        │◄──────►│                                            │
-│                   │  JSON   │  ┌────────────┐  ┌─────────────────────┐   │
-│  React Router     │         │  │  Auth       │  │  Data Aggregator   │   │
-│  Tailwind CSS     │         │  │  Middleware │  │  (Platform Fetcher)│   │
-│  Recharts         │         │  └────────────┘  └──────────┬──────────┘   │
-│  Lucide Icons     │         │             │               │              │
-│  Axios (HTTP)     │         │  ┌──────────┴───────────┐   │              │
-│                   │         │  │  Service Layer        │   │              │
-│                   │         │  │  ┌─────────────────┐  │   │              │
-│                   │         │  │  │ UserService      │  │   │              │
-│                   │         │  │  │ PortfolioService │  │   │              │
-│                   │         │  │  │ AnalyticsEngine  │  │   │              │
-│                   │         │  │  │ LeaderboardSvc   │  │   │              │
-│                   │         │  │  │ ReminderSvc      │  │   │              │
-│                   │         │  │  │ ContestSvc       │  │   │              │
-│                   │         │  │  └─────────────────┘  │   │              │
-│                   │         │  └────────────────────────┘   │              │
-│                   │         │              │                │              │
-│                   │         │  ┌───────────┴────────────────┴──────────┐  │
-│                   │         │  │       MongoDB (Mongoose ODM)          │  │
-│                   │         │  └────────────────────────────────────────┘  │
-│                   │         └─────────────────────────────────────────────┘
-│                   │                           │
-│                   │         ┌─────────────────┼──────────────────┐
-│                   │         ▼                 ▼                  ▼
-│                   │   ┌───────────┐    ┌───────────┐    ┌─────────────┐
-│                   │   │ LeetCode  │    │ Codeforces│    │ HackerRank  │
-│                   │   │   API     │    │   API     │    │    API      │
-│                   │   └───────────┘    └───────────┘    └─────────────┘
-│                   │         ▲                ▲                ▲
-│                   │         │                │                │
-│                   │   ┌───────────┐    ┌───────────┐    ┌──────────────┐
-│                   │   │ CodeChef  │    │  AtCoder  │    │ GeeksForGeeks│
-│                   │   │   API     │    │   API     │    │    API       │
-│                   │   └───────────┘    └───────────┘    └──────────────┘
-│                   │                                              │
-│                   │                                       ┌───────────┐
-│                   │                                       │  GitHub   │
-│                   │                                       │ OAuth API │
-│                   │                                       └───────────┘
-└───────────────────┘
+┌────────────────────┐        HTTPS/JSON        ┌──────────────────────────────┐
+│  React SPA         │ ◄──────────────────────► │  Express REST API            │
+│  (Vercel)          │      Clerk Bearer JWT    │  (Railway / Render)          │
+│                    │                          │                              │
+│  React Router      │                          │  Routes + Zod validation     │
+│  Tailwind CSS      │                          │  Clerk auth middleware       │
+│  Recharts          │                          │  Sync / contest / reminder   │
+│  Lucide            │                          │  services                    │
+│  Axios             │                          │  node-cron scheduler         │
+└─────────┬──────────┘                          └───────┬──────────────┬───────┘
+          │                                             │              │
+          │ Clerk session                               │ Prisma       │ HTTPS
+          ▼                                             ▼              ▼
+┌────────────────────┐                          ┌──────────────┐  ┌──────────────────────┐
+│  Clerk             │                          │  Neon        │  │  Platform APIs /     │
+│  Identity          │                          │  PostgreSQL  │  │  public profile pages│
+└────────────────────┘                          └──────────────┘  │  LC · CF · CC · AT · │
+                                                                  │  HR · GFG · GH · Toph│
+                                                                  └──────────────────────┘
 ```
 
-### 5.2 Technology Stack (MERN)
+### 5.2 Component Responsibilities
 
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | React (SPA with React Router), Tailwind CSS, Lucide Icons, Recharts / Chart.js |
-| **Fonts** | Google Fonts (Inter, JetBrains Mono) |
-| **Backend** | Node.js + Express.js (RESTful API) |
-| **Database** | MongoDB (with Mongoose ODM) |
-| **Authentication** | JWT (jsonwebtoken) + bcrypt + Passport.js (Google, GitHub OAuth) |
-| **HTTP Client** | Axios (frontend to backend communication) |
-| **PDF Export** | jsPDF + html2canvas or Puppeteer |
-| **Deployment** | Frontend: Vercel / Netlify · Backend: Render / AWS EC2 / Railway |
+| Component | Responsibility |
+|---|---|
+| React SPA | Rendering, routing, client state, Clerk session handling, PDF export |
+| Express API | Authentication, validation, aggregation queries, public portfolio endpoints, webhooks |
+| Service layer | Synchronization, contest refresh, reminder delivery, leaderboard ranking |
+| Fetchers | Per-platform data acquisition, normalization, throttling, retry |
+| Scheduler | Periodic sync, contest refresh, reminder processing |
+| Neon PostgreSQL | Durable storage for users, connections, statistics, history, contests, reminders |
+| Clerk | Identity, sessions, OAuth, password management |
+| Resend | Transactional contest-reminder email |
 
-### 5.3 Database Schema (MongoDB / Mongoose)
+### 5.3 Deployment Topology
 
-#### Users Collection
-```
-users {
-  _id: ObjectId
-  email:           String (unique, required, indexed)
-  passwordHash:    String (bcrypt, required)
-  cpfolioId:     String (unique, display name)
-  displayName:     String
-  avatar:          String (URL)
-  bio:             String
-  badges:          [String]  // ["Competitive Programmer", "Open Source", ...]
-  role:            String (enum: "user" | "admin", default: "user")
-  provider:        String (enum: "local" | "google" | "github")
-  providerId:      String
-  createdAt:       Date (timestamps)
-  updatedAt:       Date (timestamps)
-}
-```
-
-#### Platform Connections Collection
-```
-platformConnections {
-  _id:             ObjectId
-  userId:          ObjectId (ref: users, indexed)
-  platform:        String (enum: "leetcode" | "codeforces" | "hackerrank" |
-                                  "codechef" | "atcoder" | "geeksforgeeks" | "github")
-  handle:          String
-  profileUrl:      String
-  isConnected:     Boolean (default: false)
-  lastSyncedAt:    Date
-  createdAt:       Date (timestamps)
-  updatedAt:       Date (timestamps)
-}
-// Compound index: { userId: 1, platform: 1 } (unique)
-```
-
-#### User Stats Collection
-```
-userStats {
-  _id:             ObjectId
-  userId:          ObjectId (ref: users, unique, indexed)
-  totalSolved:     Number (default: 0)
-  maxCfRating:     Number (default: 0)
-  currentCfRating: Number (default: 0)
-  maxLcRating:     Number (default: 0)
-  currentLcRating: Number (default: 0)
-  maxCcRating:     Number (default: 0)
-  currentCcRating: Number (default: 0)
-  maxHrRating:     Number (default: 0)
-  currentHrRating: Number (default: 0)
-  maxAtRating:     Number (default: 0)
-  currentAtRating: Number (default: 0)
-  dayStreak:       Number (default: 0)
-  bestStreak:      Number (default: 0)
-  earnedPoints:    Number (default: 0) // Computed: 0.5*avg(all ratings) + 0.25*totalSolved + 0.25*maxStreak
-  globalRank:      Number (default: 0)
-  platformsConnected: Number (default: 0)
-  platformRatings: Map<String, Number>  // { "codeforces": 1409, "leetcode": 2100, ... }
-  platformRatingsHistory: Map<String, [{ date: Date, rating: Number }]>  // per-platform rating over time
-  lastUpdated:     Date
-}
-```
-
-#### Daily Submissions Collection (for heatmap)
-```
-dailySubmissions {
-  _id:             ObjectId
-  userId:          ObjectId (ref: users, indexed)
-  date:            Date
-  count:           Number (default: 0)
-  platform:        String
-}
-// Compound index: { userId: 1, date: -1 }
-```
-
-#### Contests Collection
-```
-contests {
-  _id:             ObjectId
-  platform:        String (enum)
-  name:            String
-  description:     String
-  url:             String
-  startTime:       Date
-  duration:        Number (minutes)
-  isActive:        Boolean (default: true)
-  createdAt:       Date
-}
-// Index: { startTime: 1, platform: 1 }
-```
-
-#### Contest Reminders Collection
-```
-contestReminders {
-  _id:             ObjectId
-  userId:          ObjectId (ref: users)
-  contestId:       ObjectId (ref: contests)
-  reminderTime:    Date  // e.g., 1 hour before start
-  isSent:          Boolean (default: false)
-  createdAt:       Date (timestamps)
-}
-// Compound index: { userId: 1, contestId: 1 } (unique)
-```
-
-#### Leaderboard Cache Collection
-```
-leaderboardCache {
-  _id:             ObjectId
-  userId:          ObjectId (ref: users, unique, indexed)
-  totalScore:      Number
-  totalSolved:     Number
-  cfRating:        Number
-  streak:          Number
-  rank:            Number
-  rankChange:      Number
-  lastUpdated:     Date
-}
-// Index: { rank: 1 }
-```
-
-### 5.4 API Endpoints
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/api/auth/signup` | No | Register with email + password |
-| POST | `/api/auth/login` | No | Login with email + password, returns JWT |
-| POST | `/api/auth/oauth/google` | No | Google OAuth login |
-| POST | `/api/auth/oauth/github` | No | GitHub OAuth login |
-| POST | `/api/auth/forgot-password` | No | Send password reset email |
-| POST | `/api/auth/reset-password` | No | Reset password with token |
-| GET | `/api/auth/me` | Yes | Get current authenticated user |
-| PUT | `/api/user/profile` | Yes | Update profile (name, bio, cpfolioId, avatar) |
-| GET | `/api/user/portfolio/:cpfolioId` | No | Get public portfolio data |
-| GET | `/api/user/export/portfolio/:cpfolioId` | No | Export portfolio as PDF |
-| GET | `/api/platforms` | Yes | List connected platforms for current user |
-| POST | `/api/platforms/connect` | Yes | Connect a platform handle |
-| PUT | `/api/platforms/sync` | Yes | Trigger data sync for all platforms |
-| DELETE | `/api/platforms/:platform` | Yes | Disconnect a specific platform |
-| GET | `/api/stats/dashboard` | Yes | Get aggregated dashboard metrics |
-| GET | `/api/stats/heatmap?year=2026` | Yes | Get heatmap submission data |
-| GET | `/api/stats/topics` | Yes | Get topic-wise problem distribution |
-| GET | `/api/leaderboard?page=1&limit=20` | Yes | Get global leaderboard (paginated) |
-| GET | `/api/leaderboard/search?q=alex` | Yes | Search leaderboard by name |
-| GET | `/api/leaderboard/platform/:platform` | Yes | Get per-platform leaderboard |
-| GET | `/api/contests/upcoming` | Yes | Get all upcoming contests |
-| POST | `/api/contests/:id/reminder` | Yes | Set reminder for a contest |
-| DELETE | `/api/contests/:id/reminder` | Yes | Remove contest reminder |
-| PUT | `/api/user/password` | Yes | Update password (requires old password) |
-| DELETE | `/api/user/account` | Yes | Delete account permanently |
+| Concern | Requirement |
+|---|---|
+| Frontend | Static build served from a CDN (Vercel) |
+| Backend | One always-on instance running the API **and** the scheduler |
+| Database | Managed PostgreSQL with connection pooling |
+| Secrets | Environment variables; never committed |
+| CORS | Explicit allowlist of frontend origins |
+| Scaling | API may scale horizontally only after the scheduler is moved to a dedicated worker and caching is externalized |
 
 ---
 
@@ -862,50 +712,72 @@ leaderboardCache {
 ### 6.1 Badge System
 
 | Badge | Criteria |
-|-------|----------|
-| Competitive Programmer | Connected CF or CodeChef account |
-| Open Source | Connected GitHub with >10 repos |
+|---|---|
+| Competitive Programmer | Connected Codeforces or CodeChef account |
+| Open Source | Connected GitHub with more than 10 public repositories |
 | Web Developer | Connected GitHub with web projects |
-| 200+ Day Streak | Streak >= 200 |
-| 500+ Problems Solved | Total solved >= 500 |
-| 1000+ Problems Solved | Total solved >= 1000 |
+| 200+ Day Streak | Streak ≥ 200 |
+| 500+ Problems Solved | Total solved ≥ 500 |
+| 1000+ Problems Solved | Total solved ≥ 1000 |
 
 ### 6.2 Contest Platform Colors
 
-| Platform | Indicator Color |
-|----------|----------------|
+| Platform | Indicator color |
+|---|---|
 | LeetCode | Orange (`#f97316`) |
 | Codeforces | Blue (`#3b82f6`) |
 | CodeChef | Purple (`#a855f7`) |
 | AtCoder | Red (`#ef4444`) |
 | HackerRank | Green (`#10b981`) |
+| GeeksforGeeks | Green (`#22c55e`) |
+| GitHub | Gray (`#9ca3af`) |
+| Toph | Blue (`#3b82f6`) |
 
 ### 6.3 Glossary
 
 | Term | Definition |
-|------|------------|
+|---|---|
 | **API** | Application Programming Interface |
-| **CF** | Codeforces (competitive programming platform) |
-| **CTA** | Call-to-action button |
-| **JWT** | JSON Web Token |
-| **OAuth** | Open standard for access delegation |
+| **CF** | Codeforces |
+| **CTA** | Call to action |
+| **CU** | Neon Compute Unit |
+| **JWT** | JSON Web Token; the Clerk session token used as a Bearer credential |
+| **MRU** | Monthly Retained User (Clerk billing unit) |
+| **OAuth** | Open standard for delegated authorization |
+| **ORM** | Object-relational mapper (Prisma) |
 | **SLA** | Service Level Agreement |
+| **SPA** | Single-page application |
 | **SRS** | Software Requirements Specification |
+| **TTL** | Time to live |
 
-### 6.4 Open Issues / Future Enhancements
+### 6.4 Open Issues and Future Enhancements
 
-- [ ] Support for additional platforms (TopCoder, Codewars, Exercism)
-- [ ] Team/group leaderboards for university or company cohorts
-- [ ] Automated portfolio deployment as a GitHub Pages / subdomain
-- [ ] AI-powered problem recommendations based on weak topics
-- [ ] Interview preparation tracker with company-specific problem sets
-- [ ] Dark/Light mode toggle (currently dark-only)
-- [ ] Mobile app (React Native / Flutter)
-- [ ] Real-time contest countdown timers with WebSocket push
+**Open issues (v3.0)**
+
+- [ ] Production deployment has not been completed.
+- [ ] No load or capacity test has been recorded.
+- [ ] GitHub fetcher is unauthenticated and limited to 60 requests/hour per IP.
+- [ ] No rate limiting on CPFolio's own public API.
+- [ ] Leaderboard read path writes rank cache; search performs unindexed table scans.
+- [ ] Rating history grows on every synchronization rather than once per day.
+- [ ] In-process caches are per instance, so horizontal scaling needs a shared cache.
+- [ ] Scheduler runs inside the API process, so multiple instances would duplicate jobs.
+
+**Future enhancements**
+
+- [ ] Additional platforms (TopCoder, Codewars, Exercism).
+- [ ] Team or cohort leaderboards.
+- [ ] Automated portfolio deployment to a custom subdomain.
+- [ ] AI-assisted problem recommendations based on weak topics.
+- [ ] Interview-preparation tracker with company-specific problem sets.
+- [ ] Administrative console for platform and user management.
+- [ ] Mobile application.
+- [ ] Real-time contest updates over WebSocket/SSE.
 
 ### 6.5 Document History
 
 | Version | Date | Author | Description |
-|---------|------|--------|-------------|
-| 1.0 | July 2026 | MD. Maruf Hossain | Initial SRS document |
-| 2.0 | July 2026 | MD. Maruf Hossain | Aligned with project proposal "Generate and Boost Coder's Portfolio"; migrated tech stack to MERN (MongoDB, Express, React, Node.js); added roll/session/programme metadata; updated architecture diagram, DB schema, and API endpoints to MERN conventions |
+|---|---|---|---|
+| 1.0 | July 2026 | MD. Maruf Hossain | Initial SRS |
+| 2.0 | July 2026 | MD. Maruf Hossain | Aligned with the project proposal; documented the MERN stack, MongoDB schema, and API endpoints |
+| 3.0 | 27 November 2026 | MD. Maruf Hossain | Reworked against the implemented system: TypeScript + React/Vite, Express + Prisma + Neon PostgreSQL, Clerk identity, Resend email, Toph support, earned-points ranking, public portfolio API, 60-second caching; moved design details to `architecture.md`; added requirement traceability; archived v2.0 as `srs-v2.0.md` |
