@@ -7,3 +7,4 @@ build/
 .neon
 .env.local
 .agents
+last_session.md
