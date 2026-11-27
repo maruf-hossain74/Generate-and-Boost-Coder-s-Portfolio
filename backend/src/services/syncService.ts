@@ -144,6 +144,7 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         data: {
           totalSolved: data.totalSolved || 0,
           topics: (data.topics || []).slice(0, 20).map(t => t.name),
+          topicStats: (data.topics || []).slice(0, 20),
           dayStreak: data.dayStreak || 0,
           bestStreak: data.bestStreak || 0,
           lastSyncedAt: new Date(),

@@ -91,10 +91,7 @@ export class CodeChefFetcher extends BaseFetcher {
       try {
         const allRating = this.extractAllRating(html);
         if (allRating && allRating.length > 0) {
-          ratingHistory = allRating.map((entry) => ({
-            date: new Date(entry.date),
-            rating: entry.rating,
-          }));
+          ratingHistory = allRating;
         }
       } catch (e) {
         console.warn(`[CodeChef] Failed to parse rating history for ${handle}:`, e);
@@ -141,7 +138,7 @@ export class CodeChefFetcher extends BaseFetcher {
     }
   }
 
-  private extractAllRating(html: string): Array<{ date: string; rating: number }> | null {
+  private extractAllRating(html: string): Array<{ date: Date; rating: number }> | null {
     const startIdx = html.indexOf("var all_rating");
     if (startIdx === -1) return null;
     const bracketStart = html.indexOf("[", startIdx);
@@ -155,7 +152,29 @@ export class CodeChefFetcher extends BaseFetcher {
       nextOpen = html.indexOf("[", nextOpen + 1);
     }
     const json = html.substring(bracketStart, bracketEnd);
-    return JSON.parse(json);
+    const entries = JSON.parse(json) as Array<Record<string, unknown>>;
+
+    // CodeChef entries carry `end_date` (and getyear/getmonth/getday), not `date`.
+    const history: Array<{ date: Date; rating: number }> = [];
+    for (const entry of entries) {
+      const rating = Number(entry.rating);
+      if (!Number.isFinite(rating) || rating <= 0) continue;
+
+      let date: Date;
+      const endDate = typeof entry.end_date === "string" ? entry.end_date.trim() : "";
+      if (endDate) {
+        date = new Date(endDate.includes("T") ? endDate : `${endDate.replace(" ", "T")}Z`);
+      } else {
+        const year = Number(entry.getyear);
+        const month = Number(entry.getmonth);
+        const day = Number(entry.getday);
+        date = new Date(Date.UTC(year, (month || 1) - 1, day || 1));
+      }
+
+      if (!Number.isFinite(date.getTime())) continue;
+      history.push({ date, rating });
+    }
+    return history;
   }
 }
 

@@ -19,6 +19,13 @@
   --color-gold: var(--color-gold);
   --color-silver: var(--color-silver);
   --color-bronze: var(--color-bronze);
+  --color-surface: var(--color-surface);
+  --color-border: var(--color-border);
+  --color-subtle: var(--color-subtle);
+  --color-subtle-hover: var(--color-subtle-hover);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-bg: var(--color-bg);
   --color-gray-200: rgb(var(--gray-200));
   --color-gray-300: rgb(var(--gray-300));
   --color-gray-400: rgb(var(--gray-400));
@@ -48,6 +55,13 @@
   --color-gold: #f59e0b;
   --color-silver: #cbd5e1;
   --color-bronze: #d97706;
+  --color-surface: #121927;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-subtle: rgba(255, 255, 255, 0.05);
+  --color-subtle-hover: rgba(255, 255, 255, 0.1);
+  --color-text-primary: #e8edf7;
+  --color-text-secondary: #b4bfd4;
+  --color-bg: #090d14;
   --color-body-text: #ffffff;
   --color-body-bg: #090d14;
   --gray-200: 226 232 240;
@@ -65,7 +79,7 @@
   --color-primary-dark: #f1f5f9;
   --color-sidebar-bg: #ffffff;
   --color-panel-bg: #ffffff;
-  --color-card-bg: #f8fafc;
+  --color-card-bg: #ffffff;
   --color-input-bg: #e2e8f0;
   --color-border-dim: rgba(0, 0, 0, 0.06);
   --color-border-strong: rgba(0, 0, 0, 0.12);
@@ -77,6 +91,13 @@
   --color-gold: #ca8a04;
   --color-silver: #64748b;
   --color-bronze: #b45309;
+  --color-surface: #ffffff;
+  --color-border: rgba(0, 0, 0, 0.1);
+  --color-subtle: rgba(0, 0, 0, 0.05);
+  --color-subtle-hover: rgba(0, 0, 0, 0.1);
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-bg: #f8fafc;
   --color-body-text: #0f172a;
   --color-body-bg: #f8fafc;
   --gray-200: 226 232 240;
@@ -93,6 +114,16 @@
 :root.light .bg-\[\#0a0f1a\] { background-color: #f1f5f9; }
 :root.light .bg-\[\#0c1626\] { background-color: #f8fafc; }
 :root.light .bg-\[rgba\(21\,27\,44\,0\.7\)\] { background-color: rgba(255,255,255,0.7); }
+
+/* Glass panel for the hero, adapts to the active theme */
+.hero-glass {
+  background: rgba(21, 27, 44, 0.7);
+  backdrop-filter: blur(10px);
+}
+
+:root.light .hero-glass {
+  background: rgba(255, 255, 255, 0.7);
+}
 
 body {
   font-family: var(--font-sans);

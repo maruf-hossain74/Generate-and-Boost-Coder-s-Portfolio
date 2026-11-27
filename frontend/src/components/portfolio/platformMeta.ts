@@ -55,8 +55,8 @@ export function formatRelativeTime(iso: string | null | undefined): string {
 
 export function formatCompact(n: number): string {
   if (!Number.isFinite(n)) return "0";
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  // if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  // if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return String(Math.round(n));
 }
 
@@ -118,4 +118,73 @@ export const DIFFICULTY_META: Array<{ key: "easy" | "medium" | "hard"; label: st
   { key: "hard", label: "Hard", color: "#ff5b5b" },
 ];
 
-export const RADAR_EXCLUDED_TOPICS = new Set(["Easy", "Medium", "Hard"]);
+/**
+ * Radar "topic mastery" should only show problem-solving topics. Difficulty
+ * buckets and programming languages (C++, Java, Python, …) are not topics.
+ */
+export const RADAR_EXCLUDED_TOPICS = new Set<string>([
+  "easy",
+  "medium",
+  "hard",
+  "easy problems",
+  "medium problems",
+  "hard problems",
+  "c",
+  "c++",
+  "c#",
+  "java",
+  "python",
+  "javascript",
+  "typescript",
+  "html",
+  "css",
+  "sql",
+  "assembly",
+  "raku",
+  "matlab",
+  "go",
+  "rust",
+  "ruby",
+  "php",
+  "swift",
+  "kotlin",
+  "scala",
+  "dart",
+  "r",
+  "julia",
+  "haskell",
+  "lua",
+  "perl",
+  "shell",
+  "bash",
+  "objective-c",
+  "objective-c++",
+  "solidity",
+  "elixir",
+  "erlang",
+  "clojure",
+  "fortran",
+  "cobol",
+  "visual basic .net",
+  "vb.net",
+  "f#",
+  "jupyter notebook",
+  "dockerfile",
+  "makefile",
+  "cmake",
+  "tex",
+  "batchfile",
+  "vim script",
+  "powershell",
+  "groovy",
+  "ocaml",
+  "lisp",
+  "scheme",
+  "zig",
+  "nim",
+  "crystal",
+]);
+
+export function isExcludedRadarTopic(name: string): boolean {
+  return RADAR_EXCLUDED_TOPICS.has(name.trim().toLowerCase());
+}

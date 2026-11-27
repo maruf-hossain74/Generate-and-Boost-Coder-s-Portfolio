@@ -59,12 +59,18 @@ export interface PlatformListPayload {
   platforms: PlatformConnectionPayload[];
 }
 
+export interface TopicCount {
+  name: string;
+  count: number;
+}
+
 export interface PlatformStatsPayload {
   platform: Platform;
   handle: string;
   totalSolved: number;
   activeDays: number;
-  topics: string[];
+  /** Per-topic solved counts (objects), or topic names for legacy rows. */
+  topics: Array<string | TopicCount>;
   rating: number;
   maxRating: number;
   heatmap: HeatmapPoint[];

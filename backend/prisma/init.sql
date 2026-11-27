@@ -31,6 +31,7 @@ CREATE TABLE "platform_connections" (
     "day_streak" INTEGER NOT NULL DEFAULT 0,
     "best_streak" INTEGER NOT NULL DEFAULT 0,
     "topics" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "topic_stats" JSONB NOT NULL DEFAULT '[]'::JSONB,
     "last_synced_at" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,

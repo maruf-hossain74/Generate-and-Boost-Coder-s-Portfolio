@@ -5,6 +5,7 @@ import { clerkAuth } from "../middleware/clerkAuth";
 import { sendResponse, sendError, validateQuery, validateParams, successResponse } from "../types/api-response";
 import { HeatmapQuerySchema } from "@cpfolio/shared-types/api";
 import { PlatformSchema } from "@cpfolio/shared-types/models";
+import { normalizeTopicStats } from "../utils/topics";
 
 const router = Router();
 
@@ -204,12 +205,16 @@ router.get("/platform/:platform", clerkAuth, validateParams(PlatformParamsSchema
     const rating = userStats?.[ratingFields.current] || 0;
     const maxRating = userStats?.[ratingFields.max] || 0;
 
+    const rawTopicStats = Array.isArray(conn.topicStats) ? conn.topicStats : [];
+    const topicStats = normalizeTopicStats(rawTopicStats);
+
     return sendResponse(res, successResponse({
       platform: conn.platform,
       handle: conn.handle,
       totalSolved: conn.totalSolved || 0,
       activeDays,
-      topics: conn.topics || [],
+      // Prefer per-topic solved counts; legacy rows only have names.
+      topics: rawTopicStats.length > 0 ? topicStats : (conn.topics || []),
       rating,
       maxRating,
       heatmap: heatmap.map((s) => ({

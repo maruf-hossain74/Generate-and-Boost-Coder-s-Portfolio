@@ -16,25 +16,37 @@ function KpiCell({
   value,
   sub,
   highlight = false,
+  span = false,
 }: {
   label: string;
   value: string;
   sub?: string;
   highlight?: boolean;
+  span?: boolean;
 }) {
   return (
     <div
-      className={`flex flex-col gap-1 px-4 py-3 sm:px-5 ${
+      className={`flex flex-col gap-1 bg-surface px-5 py-4 sm:px-6 sm:py-5 ${
+        span ? "col-span-2 sm:col-span-1" : ""
+      } ${
         highlight
-          ? "rounded-lg bg-gradient-to-b from-[#13d4f11a] to-transparent text-accent-cyan"
+          ? "bg-gradient-to-br from-accent-cyan/12 via-accent-cyan/4 to-transparent"
           : ""
       }`}
     >
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+      <div
+        className={`text-[12px] ${highlight ? "font-medium text-accent-cyan" : "text-text-muted"}`}
+      >
         {label}
       </div>
-      <div className="font-mono text-2xl font-semibold text-text-primary">{value}</div>
-      {sub ? <div className="text-[11px] text-text-muted">{sub}</div> : <div className="h-4" />}
+      <div
+        className={`font-mono text-2xl font-bold leading-tight sm:text-[30px] ${
+          highlight ? "text-accent-cyan" : "text-text-primary"
+        }`}
+      >
+        {value}
+      </div>
+      <div className="text-[12px] leading-snug text-text-muted">{sub}</div>
     </div>
   );
 }
@@ -50,35 +62,34 @@ export function KpiStrip({
   lastSyncedAt,
 }: KpiStripProps) {
   return (
-    <section className="border border-border bg-surface">
-      <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
-        <KpiCell
-          highlight
-          label="Earned points"
-          value={formatCompact(earnedPoints)}
-          sub="avg rating × .5 + solved × .25 + streak × .25"
-        />
-        <KpiCell
-          label="Solved"
-          value={formatCompact(totalSolved)}
-          sub="all platforms, all time"
-        />
-        <KpiCell
-          label="Current streak"
-          value={String(dayStreak)}
-          sub={`best run — ${bestStreak} day${bestStreak === 1 ? "" : "s"}`}
-        />
-        <KpiCell
-          label="Global rank"
-          value={globalRank > 0 ? `#${formatCompact(globalRank)}` : "—"}
-          sub={rankPercentile > 0 ? `Top ${rankPercentile}%` : "ranked by earned points"}
-        />
-        <KpiCell
-          label="Platforms"
-          value={String(platformsConnected)}
-          sub={`last synced ${formatRelativeTime(lastSyncedAt)}`}
-        />
-      </div>
+    <section className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
+      <KpiCell
+        highlight
+        span
+        label="Earned points"
+        value={formatCompact(earnedPoints)}
+        sub="Your overall earned point"
+      />
+      <KpiCell
+        label="Problems solved"
+        value={formatCompact(totalSolved)}
+        sub="all platforms, all time"
+      />
+      <KpiCell
+        label="Current streak"
+        value={`${dayStreak}d`}
+        sub={`best ${bestStreak}d`}
+      />
+      <KpiCell
+        label="Global rank"
+        value={globalRank > 0 ? `#${formatCompact(globalRank)}` : "—"}
+        sub={rankPercentile > 0 ? `top ${rankPercentile}% of coders` : "ranked by earned points"}
+      />
+      <KpiCell
+        label="Platforms"
+        value={String(platformsConnected)}
+        sub={`synced ${formatRelativeTime(lastSyncedAt)}`}
+      />
     </section>
   );
 }

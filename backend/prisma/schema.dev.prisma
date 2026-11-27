@@ -48,6 +48,7 @@ model PlatformConnection {
   rankLabel     String   @default("") @map("rank_label")
   rankPosition  Int      @default(0) @map("rank_position")
   topics        String[] @default([])
+  topicStats    String   @default("[]") @map("topic_stats")
   lastSyncedAt  DateTime? @map("last_synced_at")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")

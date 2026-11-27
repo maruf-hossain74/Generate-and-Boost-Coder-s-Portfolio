@@ -8,9 +8,25 @@ import {
   PortfolioParamsSchema,
 } from "@cpfolio/shared-types/api";
 import { PlatformSchema } from "@cpfolio/shared-types/models";
+import { TtlCache } from "../utils/ttlCache";
+import { isTopicName, normalizeTopicStats } from "../utils/topics";
 
 const router = Router();
 export const publicUserRoutes = Router();
+
+const PORTFOLIO_CACHE_TTL_MS = 60_000;
+const portfolioCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+const ratingCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+const activityCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+const totalUsersCache = new TtlCache<number>(5 * 60_000, 5);
+
+async function getTotalUsers(): Promise<number> {
+  const cached = totalUsersCache.get("all");
+  if (cached !== undefined) return cached;
+  const count = await prisma.userStats.count();
+  totalUsersCache.set("all", count);
+  return count;
+}
 
 const PLATFORM_RATING_MAP = {
   leetcode: { current: "currentLcRating", max: "maxLcRating" },
@@ -113,14 +129,31 @@ publicUserRoutes.get("/:cpfolioId", async (req: Request, res: Response) => {
   try {
     const cpfolioId = String(req.params.cpfolioId);
 
-    const user = await prisma.user.findUnique({
-      where: { cpfolioId },
-    });
+    const cached = portfolioCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
+
+    const [user, totalUsers] = await Promise.all([
+      prisma.user.findUnique({
+        where: { cpfolioId },
+        select: {
+          id: true,
+          cpfolioId: true,
+          displayName: true,
+          avatar: true,
+          bio: true,
+          badges: true,
+          createdAt: true,
+        },
+      }),
+      getTotalUsers(),
+    ]);
     if (!user) {
       return sendError(res, "User not found", 404);
     }
 
-    const [stats, platforms, totalUsers] = await Promise.all([
+    const [stats, platforms] = await Promise.all([
       prisma.userStats.findUnique({ where: { userId: user.id } }),
       prisma.platformConnection.findMany({
         where: { userId: user.id, isConnected: true },
@@ -130,6 +163,7 @@ publicUserRoutes.get("/:cpfolioId", async (req: Request, res: Response) => {
           profileUrl: true,
           totalSolved: true,
           topics: true,
+          topicStats: true,
           dayStreak: true,
           bestStreak: true,
           rankLabel: true,
@@ -137,24 +171,44 @@ publicUserRoutes.get("/:cpfolioId", async (req: Request, res: Response) => {
           lastSyncedAt: true,
         },
       }),
-      prisma.userStats.count(),
     ]);
 
-    const allTopics: Record<string, number> = {};
+    // Aggregate solved-problem counts per topic. Languages (C++, Java, Python,
+    // …) and difficulty buckets are filtered out — they are not topics.
+    const allTopics = new Map<string, { name: string; count: number }>();
     for (const p of platforms) {
-      for (const t of p.topics || []) {
-        allTopics[t] = (allTopics[t] || 0) + 1;
+      // GitHub's "topics" are repository languages, never problem topics.
+      if (p.platform === "github") continue;
+
+      const rawTopicStats = Array.isArray(p.topicStats) ? p.topicStats : [];
+      if (rawTopicStats.length > 0) {
+        for (const t of normalizeTopicStats(rawTopicStats)) {
+          const key = t.name.toLowerCase();
+          const entry = allTopics.get(key) || { name: t.name, count: 0 };
+          entry.count += t.count;
+          allTopics.set(key, entry);
+        }
+        continue;
+      }
+
+      // Legacy rows synced before per-topic counts were stored: fall back to
+      // the topic names we have (one problem per listed topic).
+      for (const raw of p.topics || []) {
+        if (!isTopicName(raw)) continue;
+        const name = raw.trim();
+        const key = name.toLowerCase();
+        const entry = allTopics.get(key) || { name, count: 0 };
+        entry.count += 1;
+        allTopics.set(key, entry);
       }
     }
-    const maxTopicCount = Math.max(...Object.values(allTopics), 1);
-    const topicMastery = Object.entries(allTopics)
-      .map(([name, count]) => ({
-        name,
-        count,
-        percentage: Math.round((count / maxTopicCount) * 100),
-      }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
+    const topicList = [...allTopics.values()].sort((a, b) => b.count - a.count);
+    const maxTopicCount = Math.max(...topicList.map((t) => t.count), 1);
+    const topicMastery = topicList.slice(0, 10).map((t) => ({
+      name: t.name,
+      count: t.count,
+      percentage: Math.round((t.count / maxTopicCount) * 100),
+    }));
 
     const platformsWithRatings = platforms.map((p) => {
       const ratingFields = PLATFORM_RATING_MAP[p.platform as keyof typeof PLATFORM_RATING_MAP];
@@ -193,13 +247,14 @@ publicUserRoutes.get("/:cpfolioId", async (req: Request, res: Response) => {
 
     const difficultySplit = (stats?.difficultySplit as Record<string, number>) || {};
 
-    const { clerkId: _, providerId: __, ...safeUser } = user;
-    return sendResponse(res, successResponse({
-      user: safeUser,
+    const payload = {
+      user,
       stats: { ...stats, globalRank, rankPercentile, totalUsers, difficultySplit },
       platforms: platformsWithRatings,
       topicMastery,
-    }));
+    };
+    portfolioCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
   } catch (err) {
     console.error("Portfolio fetch error:", err);
     return sendError(res, "Server error", 500);
@@ -210,19 +265,19 @@ publicUserRoutes.get("/:cpfolioId/rating-history", async (req: Request, res: Res
   try {
     const { cpfolioId } = req.params as { cpfolioId: string };
 
+    const cached = ratingCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
+
     const user = await prisma.user.findUnique({ where: { cpfolioId } });
     if (!user) {
       return sendError(res, "User not found", 404);
     }
 
-    const cutoff = new Date();
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - 12);
-
+    // Lifetime history: send every stored contest rating for every platform.
     const rows = await prisma.ratingHistory.findMany({
-      where: {
-        userId: user.id,
-        date: { gte: cutoff },
-      },
+      where: { userId: user.id },
       orderBy: { date: "asc" },
       select: { platform: true, date: true, rating: true },
     });
@@ -235,7 +290,9 @@ publicUserRoutes.get("/:cpfolioId/rating-history", async (req: Request, res: Res
       });
     }
 
-    return sendResponse(res, successResponse({ histories }));
+    const payload = { histories };
+    ratingCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
   } catch (err) {
     console.error("Portfolio rating history error:", err);
     return sendError(res, "Server error", 500);
@@ -245,6 +302,11 @@ publicUserRoutes.get("/:cpfolioId/rating-history", async (req: Request, res: Res
 publicUserRoutes.get("/:cpfolioId/activity", async (req: Request, res: Response) => {
   try {
     const { cpfolioId } = req.params as { cpfolioId: string };
+
+    const cached = activityCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
 
     const user = await prisma.user.findUnique({ where: { cpfolioId } });
     if (!user) {
@@ -284,10 +346,12 @@ publicUserRoutes.get("/:cpfolioId/activity", async (req: Request, res: Response)
     }
     const perActiveDay = activeDays > 0 ? Math.round((total / activeDays) * 10) / 10 : 0;
 
-    return sendResponse(res, successResponse({
+    const payload = {
       submissions,
       summary: { total, activeDays, longestRun, perActiveDay },
-    }));
+    };
+    activityCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
   } catch (err) {
     console.error("Portfolio activity error:", err);
     return sendError(res, "Server error", 500);

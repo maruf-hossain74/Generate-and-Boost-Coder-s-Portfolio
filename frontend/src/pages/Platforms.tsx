@@ -4,6 +4,7 @@ import type {
   PlatformListPayload,
   PlatformStatsPayload,
   HeatmapPoint,
+  TopicCount,
 } from "../api/types";
 import type { Platform } from "@cpfolio/shared-types/models";
 
@@ -87,11 +88,6 @@ function MiniHeatmap({ data, year }: { data: HeatmapPoint[]; year: number }) {
       </div>
     </div>
   );
-}
-
-interface TopicCount {
-  name: string;
-  count: number;
 }
 
 export default function PlatformsPage() {

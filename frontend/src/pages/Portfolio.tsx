@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import api from "../api/axios";
 import type {
   PortfolioActivityPayload,
@@ -38,6 +36,8 @@ export default function Portfolio() {
   const { cpfolioId: routeId } = useParams<{ cpfolioId: string }>();
   const { user: authUser, loading: authLoading } = useAuth();
   const effectiveId = routeId || authUser?.cpfolioId || null;
+  // Public share link (/portfolio/:cpfolioId) has no app navbar above it.
+  const isPublicView = Boolean(routeId);
   const navigate = useNavigate();
   const exportRef = useRef<HTMLDivElement>(null);
 
@@ -60,13 +60,19 @@ export default function Portfolio() {
       try {
         setLoading(true);
         setError(null);
-        const [portfolioRes, historyRes, activityRes] = await Promise.all([
-          api.get(`/user/portfolio/${effectiveId}`, { signal: controller.signal }),
+        const portfolioRes = await api.get(`/user/portfolio/${effectiveId}`, {
+          signal: controller.signal,
+        });
+        if (!alive) return;
+        setData(portfolioRes.data as PortfolioPayload);
+        setLoading(false);
+
+        // Secondary data (charts/activity) loads after first paint; non-fatal.
+        const [historyRes, activityRes] = await Promise.all([
           api.get(`/user/portfolio/${effectiveId}/rating-history`, { signal: controller.signal }).catch(() => null),
           api.get(`/user/portfolio/${effectiveId}/activity`, { signal: controller.signal }).catch(() => null),
         ]);
         if (!alive) return;
-        setData(portfolioRes.data as PortfolioPayload);
         if (historyRes?.data) {
           setHistories((historyRes.data as PortfolioRatingHistoriesPayload).histories || {});
         }
@@ -81,8 +87,7 @@ export default function Portfolio() {
         } else {
           setError("load_failed");
         }
-      } finally {
-        if (alive) setLoading(false);
+        setLoading(false);
       }
     })();
 
@@ -113,6 +118,8 @@ export default function Portfolio() {
     if (!exportRef.current || exporting) return;
     try {
       setExporting(true);
+      const { default: jsPDF } = await import("jspdf");
+      const html2canvas = (await import("html2canvas")).default;
       const canvas = await html2canvas(exportRef.current, {
         scale: 2,
         useCORS: true,
@@ -131,7 +138,7 @@ export default function Portfolio() {
     }
   };
 
-  if (authLoading || loading) {
+  if (loading || (!routeId && authLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-app-bg text-text-muted">
         Loading portfolio…
@@ -188,65 +195,30 @@ export default function Portfolio() {
 
   return (
     <div className="min-h-screen bg-app-bg">
-      <div ref={exportRef} className="mx-auto flex min-h-screen flex-col">
-        {/* Top bar */}
-        <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-7 w-7 place-items-center rounded-md bg-accent-cyan font-mono text-sm font-bold text-bg">
-              C
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold text-text-primary">cpfolio.app</div>
-              <div className="font-mono text-[11px] text-text-muted">{portfolioUrl.replace(/^https?:\/\//, "")}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/dashboard")}
-            className="rounded-md bg-accent-cyan px-3 py-1.5 text-[13px] font-semibold text-bg transition-opacity hover:opacity-90"
-          >
-            Dashboard
-          </button>
-        </header>
-
+      <div ref={exportRef} className="flex min-h-screen flex-col">
         {/* Body */}
-        <div className="grid flex-1 grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-3">
-          <div className="lg:col-span-1">
+        <div className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 gap-9 p-5 sm:p-7 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+          <div
+            className={`flex flex-col [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:sticky lg:top-6 lg:self-start lg:overflow-y-auto lg:overscroll-contain ${
+              isPublicView
+                ? "lg:max-h-[calc(100dvh-3rem)]"
+                : "lg:max-h-[calc(100dvh-6.5rem)]"
+            }`}
+          >
             <Sidebar
               user={user}
               platforms={platforms}
               portfolioUrl={portfolioUrl}
               onExport={handleExport}
+              badges={earnedBadgeDefs}
             />
-            {/* Earned badges */}
-            <div className="mt-6">
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                Badges
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {earnedBadgeDefs.map((b) => (
-                  <div
-                    key={b.id}
-                    title={`${b.name} — ${b.description}`}
-                    className={`rounded-md border px-2.5 py-1.5 text-[12px] ${
-                      b.earned
-                        ? "border-accent-cyan/40 bg-accent-cyan/5 text-text-primary"
-                        : "border-border text-text-muted opacity-50"
-                    }`}
-                  >
-                    <span className="mr-1">{b.icon}</span>
-                    {b.name}
-                  </div>
-                ))}
-              </div>
-            </div>
             {/* Sync note */}
-            <p className="mt-4 text-[11px] text-text-muted">
+            <p className="mt-5 text-[11px] leading-relaxed text-text-muted">
               Last synced {formatRelativeTime(lastSyncedAt)} · data refreshes on manual sync
             </p>
           </div>
 
-          <div className="flex flex-col gap-6 lg:col-span-2">
+          <div className="flex min-w-0 flex-col gap-9">
             <KpiStrip
               earnedPoints={stats.earnedPoints || 0}
               totalSolved={stats.totalSolved || 0}
@@ -271,7 +243,7 @@ export default function Portfolio() {
         </div>
 
         {/* Footer */}
-        <footer className="border-t border-border px-4 py-4 text-center text-[11px] text-text-muted sm:px-6">
+        <footer className="border-t border-border px-5 py-[22px] text-center text-[12px] text-text-muted sm:px-7">
           Curated by CPFolio · {platforms.length} platform{platforms.length === 1 ? "" : "s"} ·
           earned points × rating &amp; consistency · last synced{" "}
           {formatRelativeTime(lastSyncedAt)}

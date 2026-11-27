@@ -3,14 +3,23 @@ import { Check, Copy, FileDown, Link2 } from "lucide-react";
 import type { PortfolioPlatform, UserPublic } from "../../api/types";
 import { initialsOf, platformColor, platformLabel } from "./platformMeta";
 
+export interface SidebarBadge {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  earned: boolean;
+}
+
 interface SidebarProps {
   user: UserPublic;
   platforms: PortfolioPlatform[];
   portfolioUrl: string;
   onExport: () => void;
+  badges: SidebarBadge[];
 }
 
-export function Sidebar({ user, platforms, portfolioUrl, onExport }: SidebarProps) {
+export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: SidebarProps) {
   const [copied, setCopied] = useState(false);
 
   const copyLink = async () => {
@@ -30,17 +39,17 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport }: SidebarProp
   };
 
   return (
-    <aside className="flex flex-col  gap-6">
+    <aside className="flex flex-col gap-5">
       {/* Identity */}
-      <div className="flex flex-col items-center text-center">
+      <div>
         <div
-          className="flex h-24 w-24 items-center justify-center rounded-full p-[3px]"
+          className="grid h-[84px] w-[84px] place-items-center rounded-[24px] p-[4px]"
           style={{
             background:
-              "conic-gradient(#13d4f1 0%, #7c4dff 25%, #ffa116 50%, #2ec769 75%, #13d4f1 100%)",
+              "conic-gradient(from 200deg, #13d4f1, #a855f7, #f97316, #13d4f1)",
           }}
         >
-          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-surface">
+          <div className="grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-[20px] bg-app-bg">
             {user.avatar ? (
               <img
                 src={user.avatar}
@@ -48,37 +57,41 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport }: SidebarProp
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="font-mono text-2xl font-semibold text-accent-cyan">
+              <span className="text-[28px] font-extrabold text-text-primary">
                 {initialsOf(user.displayName)}
               </span>
             )}
           </div>
         </div>
-        <h1 className="mt-3 text-lg font-semibold text-text-primary">
+        <h1 className="mt-4 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] text-text-primary">
           {user.displayName || "Unnamed"}
         </h1>
         {user.cpfolioId && (
-          <div className="mt-0.5 text-[13px] text-text-muted">@{user.cpfolioId}</div>
+          <div className="mt-1 font-mono text-[13px] text-accent-cyan">
+            @{user.cpfolioId}
+          </div>
         )}
         {user.bio && (
-          <p className="mt-2 text-[12px] leading-relaxed text-text-secondary">{user.bio}</p>
+          <p className="mt-3 text-[13px] leading-relaxed text-text-secondary">
+            {user.bio}
+          </p>
         )}
       </div>
 
       {/* Actions */}
-      <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={copyLink}
-          className="flex items-center justify-center gap-2 rounded-md bg-accent-cyan px-3 py-2 text-[13px] font-semibold text-bg transition-opacity hover:opacity-90"
+          className="flex items-center justify-center gap-2 rounded-[9px] border border-border bg-card-bg px-3.5 py-[9px] text-[13px] font-semibold text-text-primary transition-[filter] hover:brightness-110"
         >
-          {copied ? <Check size={14} /> : <Copy size={14} />}
+          {copied ? <Check size={14} className="text-accent-green" /> : <Copy size={14} />}
           {copied ? "Copied!" : "Copy link"}
         </button>
         <button
           type="button"
           onClick={onExport}
-          className="flex items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-[13px] font-medium text-text-secondary transition-colors hover:border-accent-cyan hover:text-text-primary"
+          className="flex items-center justify-center gap-2 rounded-[9px] border border-accent-cyan bg-accent-cyan px-3.5 py-[9px] text-[13px] font-semibold text-[#04141a] transition-[filter] hover:brightness-110"
         >
           <FileDown size={14} />
           Export PDF
@@ -87,34 +100,56 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport }: SidebarProp
 
       {/* Linked profiles */}
       <div>
-        <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+        <h3 className="mb-1 text-[13px] font-semibold text-text-muted">
           Linked profiles
         </h3>
         {platforms.length > 0 ? (
-          <ul className="space-y-1.5">
+          <ul>
             {platforms.map((p) => (
               <li key={p.platform}>
                 <a
                   href={p.profileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-[12px] text-text-secondary transition-colors hover:border-accent-cyan/50 hover:text-text-primary"
+                  className="flex items-center gap-2.5 border-t border-border py-[7px] text-[13px] text-text-primary transition-colors hover:text-accent-cyan"
                 >
                   <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                    className="h-2 w-2 shrink-0 rounded-full"
                     style={{ background: platformColor(p.platform) }}
                   />
-                  <span className="flex-1">{platformLabel(p.platform)}</span>
-                  <span className="font-mono text-text-muted">@{p.handle}</span>
+                  <span>{platformLabel(p.platform)}</span>
+                  <span className="ml-auto font-mono text-[12px] text-text-muted">
+                    @{p.handle}
+                  </span>
                   <Link2 size={11} className="text-text-muted" />
                 </a>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-[12px] text-text-muted">No platforms linked</p>
+          <p className="text-[13px] text-text-muted">No platforms linked</p>
         )}
       </div>
+
+      {/* Badges */}
+      {badges.length > 0 && (
+        <div className="flex flex-wrap gap-[7px]">
+          {badges.map((b) => (
+            <div
+              key={b.id}
+              title={`${b.name} — ${b.description}`}
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-[5px] text-[12px] ${
+                b.earned
+                  ? "border-gold/25 bg-gold/10 text-[#fcd34d]"
+                  : "border-border bg-card-bg text-text-muted opacity-60"
+              }`}
+            >
+              <span>{b.icon}</span>
+              {b.name}
+            </div>
+          ))}
+        </div>
+      )}
     </aside>
   );
 }

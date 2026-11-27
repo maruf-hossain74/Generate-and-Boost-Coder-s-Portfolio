@@ -6,7 +6,7 @@ interface ActivitySectionProps {
   activity: PortfolioActivityPayload;
 }
 
-const HEAT_COLORS = ["#111620", "#0d3b45", "#0e6a7a", "#1099ad", "#13d4f1"];
+const HEAT_COLORS = ["#bac4d9", "#64a3b5", "#398291", "#13616f", "#06373b"];
 
 function heatColor(count: number): string {
   if (count <= 0) return HEAT_COLORS[0];
@@ -82,21 +82,25 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
 
   const { summary } = activity;
 
-  return (
-    <section className="border border-border bg-surface">
-      <header className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-text-primary">Activity</h2>
-        <div className="flex items-center gap-1 text-[11px] text-text-muted">
-          <span>Less</span>
-          {HEAT_COLORS.map((c) => (
-            <span key={c} className="h-2.5 w-2.5 rounded-sm" style={{ background: c }} />
-          ))}
-          <span>More</span>
-        </div>
-      </header>
+  const stats = [
+    { label: "submissions in 12 months", value: formatCompact(summary.total) },
+    { label: "active days", value: String(summary.activeDays) },
+    { label: "longest run", value: `${summary.longestRun}d` },
+    { label: "per active day", value: String(summary.perActiveDay) },
+  ];
 
-      <div className="p-4">
-        <div className="mb-1 flex min-h-[18px] items-end gap-[3px] pl-7 text-[10px] text-text-muted">
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[19px] font-extrabold tracking-[-0.02em] text-text-primary">
+          Activity
+        </h2>
+        <p className="text-[13px] text-text-muted">submissions across all platforms</p>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-surface p-5">
+        {/* Heatmap */}
+        <div className="mb-1 flex min-h-[18px] items-end gap-[3px] pl-7 text-[11px] text-text-muted">
           {weeks.map((_, i) => {
             const label = monthLabels.find((m) => m.weekIndex === i);
             return (
@@ -107,7 +111,7 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
           })}
         </div>
         <div className="flex gap-2">
-          <div className="flex w-6 flex-col gap-[3px] pt-[14px] text-[10px] text-text-muted">
+          <div className="flex w-6 flex-col gap-[3px] pt-[14px] text-[9px] leading-[11px] text-text-muted">
             <span className="h-[11px]">Sun</span>
             <span className="h-[11px]">Mon</span>
             <span className="h-[11px]">Tue</span>
@@ -126,7 +130,7 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
                     ) : (
                       <span
                         key={cell.date}
-                        className="h-[11px] w-[11px] rounded-sm transition-transform hover:scale-125"
+                        className="h-[11px] w-[11px] rounded-[3px] transition-transform hover:scale-125"
                         style={{ background: heatColor(cell.count) }}
                         onMouseEnter={() => setHover(cell)}
                         onMouseLeave={() => setHover(null)}
@@ -138,11 +142,11 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
             </div>
           </div>
         </div>
-        <div className="mt-1 min-h-[16px] pl-7 text-[11px] text-text-secondary">
+        <div className="mt-1 min-h-[16px] pl-7 text-[12px] text-text-secondary">
           {hover ? (
             <>
-              <span className="font-mono text-text-primary">{hover.count}</span> submission
-              {hover.count === 1 ? "" : "s"} on{" "}
+              <span className="font-mono font-semibold text-text-primary">{hover.count}</span>{" "}
+              submission{hover.count === 1 ? "" : "s"} on{" "}
               {new Date(hover.date + "T00:00:00Z").toLocaleDateString(undefined, {
                 month: "long",
                 day: "numeric",
@@ -151,75 +155,87 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
               {hover.date === todayKey ? " (today)" : ""}
             </>
           ) : (
-            <span className="text-text-muted">Last 12 months · hover a square for details</span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-muted">
+              <span>Last 12 months · hover a square for details</span>
+              <span className="flex items-center gap-1">
+                Less
+                {HEAT_COLORS.map((c) => (
+                  <span
+                    key={c}
+                    className="inline-block h-2.5 w-2.5 rounded-[3px]"
+                    style={{ background: c }}
+                  />
+                ))}
+                More
+              </span>
+            </span>
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Monthly bars */}
-          <div>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-              Monthly submissions
-            </h3>
-            <div className="flex h-[140px] items-end gap-2">
-              {monthly.map((m) => (
+        {/* Monthly bars */}
+        <div className="mt-7">
+          <h3 className="mb-3 text-[13px] font-semibold text-text-muted">
+            Monthly submissions
+          </h3>
+          <div className="flex h-[140px] items-end gap-2">
+            {monthly.map((m) => {
+              const ratio = m.total / maxMonthly;
+              return (
                 <div key={m.month} className="group relative flex flex-1 flex-col items-center gap-1">
-                  <div className="text-[10px] text-text-muted opacity-0 group-hover:opacity-100">
+                  <div className="text-[10px] text-text-muted">
                     {formatCompact(m.total)}
                   </div>
                   <div
-                    className="w-full rounded-t-sm bg-accent-cyan/60 transition-colors group-hover:bg-accent-cyan"
-                    style={{ height: `${(m.total / maxMonthly) * 100}%`, minHeight: 2 }}
+                    className="w-full rounded-t-[4px] bg-accent-cyan transition-opacity group-hover:opacity-100"
+                    style={{
+                      height: `${ratio * 100}%`,
+                      minHeight: 2,
+                      opacity: 0.35 + 0.65 * ratio,
+                    }}
                     title={`${m.month}: ${m.total} submissions over ${m.active} active days`}
                   />
                   <div className="text-[10px] text-text-muted">
                     {MONTHS[parseInt(m.month.slice(5, 7), 10) - 1]}
                   </div>
                 </div>
-              ))}
-              {monthly.length === 0 && (
-                <div className="flex h-full w-full items-center justify-center text-sm text-text-muted">
-                  No submissions yet
-                </div>
-              )}
-            </div>
-            {topMonths.length > 0 && (
-              <ul className="mt-3 space-y-1 text-[12px]">
-                {topMonths.map((m, i) => (
-                  <li
-                    key={m.month}
-                    className={`flex justify-between border-t border-border pt-1 ${
-                      i === 0 ? "text-accent-cyan" : "text-text-secondary"
-                    }`}
-                  >
-                    <span>
-                      {MONTH_FULL[parseInt(m.month.slice(5, 7), 10) - 1]}
-                    </span>
-                    <span className="font-mono">{formatCompact(m.total)}</span>
-                  </li>
-                ))}
-              </ul>
+              );
+            })}
+            {monthly.length === 0 && (
+              <div className="flex h-full w-full items-center justify-center text-sm text-text-muted">
+                No submissions yet
+              </div>
             )}
           </div>
+          {topMonths.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-1 text-[13px]">
+              {topMonths.map((m, i) => (
+                <li key={m.month} className="flex items-baseline gap-2">
+                  <span className="text-text-muted">
+                    {MONTH_FULL[parseInt(m.month.slice(5, 7), 10) - 1]}
+                  </span>
+                  <span
+                    className={`font-mono font-semibold ${
+                      i === 0 ? "text-accent-cyan" : "text-text-primary"
+                    }`}
+                  >
+                    {formatCompact(m.total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-3 self-start">
-            {[
-              { label: "Total submissions", value: formatCompact(summary.total) },
-              { label: "Active days", value: String(summary.activeDays) },
-              { label: "Longest run", value: `${summary.longestRun} day${summary.longestRun === 1 ? "" : "s"}` },
-              { label: "Per active day", value: String(summary.perActiveDay) },
-            ].map((s) => (
-              <div key={s.label} className="rounded-lg border border-border px-4 py-3">
-                <div className="text-[10px] uppercase tracking-wider text-text-secondary">
-                  {s.label}
-                </div>
-                <div className="mt-1 font-mono text-xl font-semibold text-text-primary">
-                  {s.value}
-                </div>
-              </div>
-            ))}
-          </div>
+        {/* Stats */}
+        <div className="mt-5 flex flex-wrap gap-x-8 gap-y-4 border-t border-border pt-4">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <b className="block font-mono text-[20px] font-bold leading-tight text-text-primary">
+                {s.value}
+              </b>
+              <small className="text-[12px] text-text-muted">{s.label}</small>
+            </div>
+          ))}
         </div>
       </div>
     </section>
