@@ -1,5 +1,5 @@
 {
-  "name": "cpfolio-client",
+  "name": "@cpfolio/web",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,7 @@
   },
   "dependencies": {
     "@clerk/clerk-react": "^5.0.0",
-    "@cpfolio/shared-types": "file:../packages/shared-types",
-    "@tanstack/react-query": "^5.28.0",
+    "@cpfolio/contracts": "*",
     "axios": "^1.7.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",

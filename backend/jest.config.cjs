@@ -2,7 +2,7 @@
 module.exports = {
   testEnvironment: "node",
   roots: ["<rootDir>"],
-  testMatch: ["**/__tests__/**/*.test.ts"],
+  testMatch: ["<rootDir>/tests/**/*.test.ts"],
   transform: {
     "^.+\\.tsx?$": [
       "ts-jest",
@@ -15,8 +15,8 @@ module.exports = {
           strict: false,
           baseUrl: ".",
           paths: {
-            "@cpfolio/shared-types": ["../packages/shared-types/src/index.ts"],
-            "@cpfolio/shared-types/*": ["../packages/shared-types/src/*/index.ts"],
+            "@cpfolio/contracts": ["../packages/contracts/src/index.ts"],
+            "@cpfolio/contracts/*": ["../packages/contracts/src/*/index.ts"],
           },
         },
       },
@@ -24,8 +24,8 @@ module.exports = {
   },
   moduleFileExtensions: ["ts", "js", "json"],
   moduleNameMapper: {
-    "^@cpfolio/shared-types$": "<rootDir>/../packages/shared-types/dist/index.js",
-    "^@cpfolio/shared-types/(.*)$": "<rootDir>/../packages/shared-types/dist/$1/index.js",
+    "^@cpfolio/contracts$": "<rootDir>/../packages/contracts/dist/index.js",
+    "^@cpfolio/contracts/(.*)$": "<rootDir>/../packages/contracts/dist/$1/index.js",
   },
   clearMocks: true,
 };

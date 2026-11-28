@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+coverage
+frontend/.vite
+docs/design
+docs/*.pdf
+docs/*.pptx
+package-lock.json

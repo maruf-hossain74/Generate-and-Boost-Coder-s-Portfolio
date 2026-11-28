@@ -1,4 +1,4 @@
-import { tophFetcher } from "../src/services/fetchers/toph";
+import { tophFetcher } from "../src/integrations/fetchers/toph";
 
 async function main() {
   const handles = [process.argv[2] || "marufhussain745", process.argv[3] || "aniks2645"];

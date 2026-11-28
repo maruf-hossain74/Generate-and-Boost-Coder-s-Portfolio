@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Sun, Moon, RefreshCw } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
-import api from "../../api/axios";
+import { useAuth } from "@/providers/AuthContext";
+import { useTheme } from "@/providers/ThemeContext";
+import api from "@/lib/api/client";
 import { UserButton } from "@clerk/clerk-react";
-import Logo from "../Logo";
+import Logo from "@/components/ui/Logo";
 
 export default function Navbar() {
   const { user, refreshUser } = useAuth();

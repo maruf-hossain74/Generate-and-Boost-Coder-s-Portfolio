@@ -1,11 +1,33 @@
 node_modules/
 dist/
 build/
+coverage/
+apps/*/dist/
+packages/*/dist/
+
+# Env / local secrets
 .env
-*.log
-.DS_Store
-.neon
 .env.local
-.agents
+.env.*.local
+.neon
+
+# Vite cache
+frontend/.vite/
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local session notes
 last_session.md
-demo_Design/
+
+# Prisma generated client
+backend/node_modules/.prisma/

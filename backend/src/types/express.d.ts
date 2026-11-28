@@ -1,4 +1,4 @@
-import { User, UserStats, PlatformConnection } from "@cpfolio/shared-types/models";
+import { User } from "@cpfolio/contracts/models";
 import { Auth } from "@clerk/clerk-sdk-node";
 
 declare global {

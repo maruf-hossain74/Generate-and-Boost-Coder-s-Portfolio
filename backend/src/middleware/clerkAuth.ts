@@ -1,7 +1,7 @@
 import { clerkClient, verifyToken } from "@clerk/clerk-sdk-node";
 import { Request, Response, NextFunction } from "express";
-import prisma from "../../prisma/client";
-import { User } from "@cpfolio/shared-types/models";
+import prisma from "../db/prisma";
+import { User } from "@cpfolio/contracts/models";
 
 async function fetchClerkProfile(clerkId: string): Promise<{ email?: string; displayName?: string; avatar?: string; cpfolioId?: string }> {
   try {

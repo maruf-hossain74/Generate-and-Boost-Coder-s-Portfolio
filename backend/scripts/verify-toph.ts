@@ -1,5 +1,5 @@
-import { tophFetcher } from "../src/services/fetchers/toph";
-import prisma from "../prisma/client";
+import { tophFetcher } from "../src/integrations/fetchers/toph";
+import prisma from "../src/db/prisma";
 
 async function main() {
   const handle = process.argv[2] || "aniks2645";

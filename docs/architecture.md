@@ -88,17 +88,16 @@ The API is a single Node process. It serves requests and runs all scheduled jobs
 | Icons | lucide-react | ^0.400.0 |
 | HTTP | Axios | ^1.7.0 |
 | PDF | jsPDF + html2canvas | ^4.2.1 / ^1.4.1 |
-| Server-state library | `@tanstack/react-query` | ^5.28.0 — **installed, not currently used** |
 
 ### Shared
 
 | Concern | Choice |
 |---|---|
-| Shared contracts | `packages/shared-types` (local file dependency) |
+| Shared contracts | `packages/contracts` (`@cpfolio/contracts`, npm workspace) |
 | Validation/contracts | Zod schemas for models, API responses, and fetchers |
-| Package manager | npm (per-package lockfiles) |
+| Package manager | npm workspaces, single root lockfile |
 
-> **Note.** `@tanstack/react-query` is declared but no `useQuery`/`useMutation` usage exists in the frontend at this revision. Pages fetch through Axios directly.
+> **Note.** Pages fetch through Axios directly. React Query was removed because it was declared but never used.
 
 ---
 
@@ -106,34 +105,45 @@ The API is a single Node process. It serves requests and runs all scheduled jobs
 
 ```
 .
+├── package.json                   # npm workspaces + root scripts
+├── eslint.config.mjs              # flat ESLint config
 ├── backend/
-│   ├── server.ts                  # Express app, middleware, cron, startup
-│   ├── prisma/
-│   │   ├── schema.prisma          # Prisma models
-│   │   ├── schema.dev.prisma      # Dev variant
-│   │   ├── client.ts              # PrismaClient + Neon adapter + Pool
-│   │   └── init.sql               # Initial DDL
-│   ├── src/
-│   │   ├── middleware/clerkAuth.ts
-│   │   ├── routes/                # user, platforms, stats, leaderboard,
-│   │   │                          # contests, webhooks
-│   │   ├── services/              # syncService, contestService,
-│   │   │                          # reminderService, fetchers/
-│   │   ├── types/                 # api-response, fetcher-types
-│   │   └── utils/                 # ttlCache, topics
-│   ├── scripts/                   # verification and diagnostics
-│   └── __tests__/                 # Jest tests
+│   ├── prisma/                    # schema + DDL only
+│   ├── scripts/                   # diagnostics
+│   ├── tests/                     # Jest tests
+│   └── src/
+│       ├── server.ts              # connect + schedule jobs + listen
+│       ├── app.ts                 # Express wiring
+│       ├── config/env.ts          # validated environment
+│       ├── db/prisma.ts           # PrismaClient + Neon adapter
+│       ├── jobs/index.ts          # cron schedules
+│       ├── middleware/clerkAuth.ts
+│       ├── lib/                   # api-response, ttlCache, topics
+│       ├── integrations/          # fetcher.types + fetchers/
+│       └── modules/
+│           ├── user/              # user.routes.ts
+│           ├── portfolio/         # portfolio.routes.ts + service
+│           ├── platforms/         # routes + platform.constants.ts
+│           ├── stats/
+│           ├── leaderboard/
+│           ├── contests/          # routes + contest/reminder services
+│           ├── sync/              # sync.service.ts
+│           └── webhooks/
 ├── frontend/
-│   ├── src/
-│   │   ├── App.tsx                # Routes + lazy loading
-│   │   ├── pages/                 # Landing, Dashboard, Portfolio, …
-│   │   ├── components/            # layout, auth, portfolio, ui
-│   │   ├── context/               # AuthContext, ThemeContext
-│   │   └── api/                   # Axios instance
-│   └── vite.config.ts
-├── packages/shared-types/
+│   ├── index.html
+│   ├── vite.config.ts             # `@` → src alias
+│   └── src/
+│       ├── app/                   # main.tsx, App.tsx, providers.tsx
+│       ├── assets/                # images + logos
+│       ├── components/            # layout + ui primitives
+│       ├── features/              # auth, portfolio, dashboard, …
+│       │   └── <feature>/{components,pages,lib}
+│       ├── lib/api/               # Axios client + view models
+│       ├── providers/             # Auth + Theme providers
+│       └── styles/index.css
+├── packages/contracts/
 │   └── src/{models,api,fetchers}  # Zod contracts shared by FE and BE
-└── docs/                          # srs, architecture, status, tasks, log
+└── docs/                          # srs, architecture, status, tasks, design
 ```
 
 ---
@@ -164,7 +174,7 @@ Eight models. All primary keys are `cuid()` strings unless noted.
 
 ### 4.3 Prisma client
 
-`prisma/client.ts` creates a `Pool` from `@neondatabase/serverless` and wraps it in `PrismaNeon`, then passes it to `PrismaClient` as a driver adapter. In non-production the client is cached on `globalThis` to survive hot reloads.
+`backend/src/db/prisma.ts` creates a `Pool` from `@neondatabase/serverless` and wraps it in `PrismaNeon`, then passes it to `PrismaClient` as a driver adapter. In non-production the client is cached on `globalThis` to survive hot reloads.
 
 ---
 
@@ -211,7 +221,7 @@ Base path: `/api`. Responses use a consistent envelope (`success`, `data`, `erro
 
 ### Validation
 
-Every route validates params, query, or body with Zod schemas from `packages/shared-types`. Invalid input returns HTTP 400 through `validateBody`, `validateQuery`, or `validateParams`.
+Every route validates params, query, or body with Zod schemas from `packages/contracts`. Invalid input returns HTTP 400 through `validateBody`, `validateQuery`, or `validateParams`.
 
 ---
 
@@ -377,20 +387,19 @@ Secrets must never be committed. `backend/.env.example` documents the backend ke
 ### 9.3 Build and run
 
 ```bash
-# Backend
-cd backend
-npm run dev          # tsx watch server.ts
-npm run build        # tsc → dist/
-npm start            # node dist/server.js
-npm run db:generate  # prisma generate
-npm run db:push      # prisma db push
-npm test             # jest
+# From the repository root
+npm install          # installs all workspaces
 
-# Frontend
-cd frontend
-npm run dev
-npm run build        # tsc --noEmit && vite build
-npm run preview
+npm run dev          # API (:5000) + web (:4000)
+npm run dev:api      # API only
+npm run dev:web      # web only
+npm run build        # contracts → API → web
+npm run typecheck    # contracts build + API + web
+npm test             # backend Jest suite
+npm run lint
+npm run db:generate
+npm run db:push
+npm run db:studio
 ```
 
 ---
@@ -423,7 +432,7 @@ Recommended order of remediation: GitHub token → scheduler/queue separation �
 | Identity | Clerk | Removes credential handling, gives OAuth and session management | Vendor dependency; 50k MRU free ceiling |
 | Database | PostgreSQL on Neon | Relational integrity for connected data; serverless driver suits intermittent load | Free compute quota; cold starts after scale-to-zero |
 | ORM | Prisma | Type-safe queries, migrations, relations | Driver-adapter path adds a layer; raw SQL occasionally needed |
-| Language | TypeScript end to end | Shared contracts in `packages/shared-types` | Migration cost; `tsc` build step |
+| Language | TypeScript end to end | Shared contracts in `packages/contracts` | Migration cost; `tsc` build step |
 | Contracts | Zod | Runtime validation plus inferred types | Duplicate schema definitions if not centralized |
 | Scheduler | node-cron in API | Simplest deployment for one instance | Prevents horizontal scaling; jobs compete with request traffic |
 | Cache | In-process TTL | No extra infrastructure | Not shared; lost on restart |
@@ -438,3 +447,4 @@ Recommended order of remediation: GitHub token → scheduler/queue separation �
 | Date | Change |
 |---|---|
 | 2026-11-27 | Initial architecture document. Extracted stack, schema, API, auth, sync, caching, deployment, and capacity details from SRS v2.0 and reconciled them with the TypeScript/Prisma/Clerk implementation. |
+| 2026-11-28 | Restructured into an npm-workspace monorepo. Backend split into `app.ts`/`server.ts` with `config`, `db`, `jobs`, `lib`, `integrations`, and domain `modules`. Frontend moved to feature-first folders with an `@` alias. `packages/shared-types` renamed to `packages/contracts`; React Query removed. |

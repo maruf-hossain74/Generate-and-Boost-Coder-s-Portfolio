@@ -1,11 +1,11 @@
 {
-  "name": "cpfolio-server",
+  "name": "@cpfolio/api",
   "version": "2.0.0",
   "description": "CPFolio - Generate and Boost Coder's Portfolio (Backend API)",
   "main": "dist/server.js",
   "scripts": {
     "start": "node dist/server.js",
-    "dev": "tsx watch server.ts",
+    "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "jest --forceExit",
@@ -24,7 +24,7 @@
   "license": "MIT",
   "dependencies": {
     "@clerk/clerk-sdk-node": "^5.0.0",
-    "@cpfolio/shared-types": "file:../packages/shared-types",
+    "@cpfolio/contracts": "*",
     "@neondatabase/serverless": "^0.10.4",
     "@prisma/adapter-neon": "^5.22.0",
     "@prisma/client": "^5.10.0",

@@ -13,9 +13,9 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import Logo from "../Logo";
-import api from "../../api/axios";
-import type { ContestListPayload } from "../../api/types";
+import Logo from "@/components/ui/Logo";
+import api from "@/lib/api/client";
+import type { ContestListPayload } from "@/lib/api/types";
 
 interface NavItem {
   to: string;

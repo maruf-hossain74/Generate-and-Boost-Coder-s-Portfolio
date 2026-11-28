@@ -1,5 +1,5 @@
-import { hackerRankFetcher } from "../src/services/fetchers/hackerrank";
-import { geeksforGeeksFetcher } from "../src/services/fetchers/geeksforgeeks";
+import { hackerRankFetcher } from "../src/integrations/fetchers/hackerrank";
+import { geeksforGeeksFetcher } from "../src/integrations/fetchers/geeksforgeeks";
 
 async function main() {
   const hrHandle = process.argv[2] || "marufhussain745";

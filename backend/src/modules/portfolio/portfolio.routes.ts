@@ -1,0 +1,117 @@
+import { Router, Request, Response } from "express";
+import { z } from "zod";
+import prisma from "../../db/prisma";
+import { sendResponse, sendError, validateParams, successResponse } from "../../lib/api-response";
+import { TtlCache } from "../../lib/ttlCache";
+import { PlatformSchema } from "@cpfolio/contracts/models";
+import {
+  getActivity,
+  getPlatformRatingHistory,
+  getPortfolio,
+  getRatingHistories,
+} from "./portfolio.service";
+
+export const portfolioRoutes = Router();
+
+const PORTFOLIO_CACHE_TTL_MS = 60_000;
+const portfolioCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+const ratingCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+const activityCache = new TtlCache<unknown>(PORTFOLIO_CACHE_TTL_MS);
+
+portfolioRoutes.get("/:cpfolioId", async (req: Request, res: Response) => {
+  try {
+    const cpfolioId = String(req.params.cpfolioId);
+
+    const cached = portfolioCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
+
+    const payload = await getPortfolio(cpfolioId);
+    if (!payload) {
+      return sendError(res, "User not found", 404);
+    }
+
+    portfolioCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
+  } catch (err) {
+    console.error("Portfolio fetch error:", err);
+    return sendError(res, "Server error", 500);
+  }
+});
+
+portfolioRoutes.get("/:cpfolioId/rating-history", async (req: Request, res: Response) => {
+  try {
+    const { cpfolioId } = req.params as { cpfolioId: string };
+
+    const cached = ratingCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
+
+    const user = await prisma.user.findUnique({ where: { cpfolioId } });
+    if (!user) {
+      return sendError(res, "User not found", 404);
+    }
+
+    const histories = await getRatingHistories(user.id);
+    const payload = { histories };
+    ratingCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
+  } catch (err) {
+    console.error("Portfolio rating history error:", err);
+    return sendError(res, "Server error", 500);
+  }
+});
+
+portfolioRoutes.get("/:cpfolioId/activity", async (req: Request, res: Response) => {
+  try {
+    const { cpfolioId } = req.params as { cpfolioId: string };
+
+    const cached = activityCache.get(cpfolioId);
+    if (cached !== undefined) {
+      return sendResponse(res, successResponse(cached));
+    }
+
+    const user = await prisma.user.findUnique({ where: { cpfolioId } });
+    if (!user) {
+      return sendError(res, "User not found", 404);
+    }
+
+    const payload = await getActivity(user.id);
+    activityCache.set(cpfolioId, payload);
+    return sendResponse(res, successResponse(payload));
+  } catch (err) {
+    console.error("Portfolio activity error:", err);
+    return sendError(res, "Server error", 500);
+  }
+});
+
+const RatingHistoryParamsSchema = z.object({
+  cpfolioId: z.string(),
+  platform: PlatformSchema,
+});
+
+portfolioRoutes.get(
+  "/:cpfolioId/rating-history/:platform",
+  validateParams(RatingHistoryParamsSchema),
+  async (req: Request, res: Response) => {
+    try {
+      const { cpfolioId, platform } = req.validatedParams as {
+        cpfolioId: string;
+        platform: string;
+      };
+
+      const user = await prisma.user.findUnique({ where: { cpfolioId } });
+      if (!user) {
+        return sendError(res, "User not found", 404);
+      }
+
+      const history = await getPlatformRatingHistory(user.id, platform);
+      return sendResponse(res, successResponse({ platform, history }));
+    } catch (err) {
+      console.error("Rating history fetch error:", err);
+      return sendError(res, "Server error", 500);
+    }
+  }
+);
