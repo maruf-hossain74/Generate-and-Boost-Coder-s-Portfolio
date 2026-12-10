@@ -44,6 +44,8 @@ export default function Portfolio() {
   const [data, setData] = useState<PortfolioPayload | null>(null);
   const [histories, setHistories] = useState<PortfolioRatingHistoriesPayload["histories"]>({});
   const [activity, setActivity] = useState<PortfolioActivityPayload | null>(null);
+  const [activityYear, setActivityYear] = useState<number | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -53,6 +55,9 @@ export default function Portfolio() {
       setLoading(false);
       return;
     }
+    // A different portfolio starts from its current-year activity again.
+    setActivityYear(null);
+    setActivity(null);
     let alive = true;
     const controller = new AbortController();
 
@@ -67,17 +72,13 @@ export default function Portfolio() {
         setData(portfolioRes.data as PortfolioPayload);
         setLoading(false);
 
-        // Secondary data (charts/activity) loads after first paint; non-fatal.
-        const [historyRes, activityRes] = await Promise.all([
-          api.get(`/user/portfolio/${effectiveId}/rating-history`, { signal: controller.signal }).catch(() => null),
-          api.get(`/user/portfolio/${effectiveId}/activity`, { signal: controller.signal }).catch(() => null),
-        ]);
+        // Secondary data (charts) loads after first paint; non-fatal.
+        const historyRes = await api
+          .get(`/user/portfolio/${effectiveId}/rating-history`, { signal: controller.signal })
+          .catch(() => null);
         if (!alive) return;
         if (historyRes?.data) {
           setHistories((historyRes.data as PortfolioRatingHistoriesPayload).histories || {});
-        }
-        if (activityRes?.data) {
-          setActivity(activityRes.data as PortfolioActivityPayload);
         }
       } catch (err: unknown) {
         if (!alive || (err as { code?: string })?.code === "ERR_CANCELED") return;
@@ -96,6 +97,32 @@ export default function Portfolio() {
       controller.abort();
     };
   }, [effectiveId]);
+
+  // Activity is fetched separately so switching years does not reload the page.
+  useEffect(() => {
+    if (!effectiveId) return;
+    let alive = true;
+    const controller = new AbortController();
+    const query = activityYear ? `?year=${activityYear}` : "";
+
+    setActivityLoading(true);
+    api
+      .get(`/user/portfolio/${effectiveId}/activity${query}`, { signal: controller.signal })
+      .then((res) => {
+        if (alive && res.data) setActivity(res.data as PortfolioActivityPayload);
+      })
+      .catch(() => {
+        /* non-fatal: keep the previous year on screen */
+      })
+      .finally(() => {
+        if (alive) setActivityLoading(false);
+      });
+
+    return () => {
+      alive = false;
+      controller.abort();
+    };
+  }, [effectiveId, activityYear]);
 
   const portfolioUrl = `${window.location.origin}/portfolio/${effectiveId || ""}`;
 
@@ -238,7 +265,13 @@ export default function Portfolio() {
 
             <PlatformsSection platforms={platforms} histories={histories} />
 
-            {activity && <ActivitySection activity={activity} />}
+            {activity && (
+              <ActivitySection
+                activity={activity}
+                loading={activityLoading}
+                onYearChange={setActivityYear}
+              />
+            )}
           </div>
         </div>
 

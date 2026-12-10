@@ -140,58 +140,136 @@ export async function getRatingHistories(userId: string) {
   const rows = await prisma.ratingHistory.findMany({
     where: { userId },
     orderBy: { date: "asc" },
-    select: { platform: true, date: true, rating: true },
+    select: {
+      platform: true,
+      date: true,
+      rating: true,
+      contestName: true,
+      contestUrl: true,
+    },
   });
 
-  const histories: Record<string, Array<{ date: string; rating: number }>> = {};
+  const histories: Record<
+    string,
+    Array<{
+      date: string;
+      rating: number;
+      contestName?: string;
+      contestUrl?: string;
+    }>
+  > = {};
   for (const row of rows) {
     (histories[row.platform] ||= []).push({
-      date: row.date.toISOString().split("T")[0],
+      // Full timestamp keeps multiple contests on the same day distinct.
+      date: row.date.toISOString(),
       rating: row.rating,
+      ...(row.contestName ? { contestName: row.contestName } : {}),
+      ...(row.contestUrl ? { contestUrl: row.contestUrl } : {}),
     });
   }
   return histories;
 }
 
-/** Rolling 365-day submission activity with summary statistics. */
-export async function getActivity(userId: string) {
-  const today = new Date();
-  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-  start.setUTCDate(start.getUTCDate() - 364);
+/**
+ * Submission activity for one calendar year — or, when `year` is omitted, for
+ * every year on record (the portfolio default). Day buckets are UTC so they
+ * line up with every fetcher's aggregation.
+ */
+export async function getActivity(userId: string, year?: number) {
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const isAllTime = year === undefined;
+
+  // Only the dates matter; a user has at most a few thousand of them.
+  const yearRows = await prisma.dailySubmission.findMany({
+    where: { userId, count: { gt: 0 } },
+    select: { date: true },
+    orderBy: { date: "asc" },
+  });
+
+  // Always offer the current year even before the first submission of it.
+  const years = [...new Set([currentYear, ...yearRows.map((r) => r.date.getUTCFullYear())])].sort(
+    (a, b) => b - a
+  );
+
+  const windowStart = isAllTime
+    ? yearRows[0]?.date ?? new Date(Date.UTC(currentYear, 0, 1))
+    : new Date(Date.UTC(year, 0, 1));
+  const nextWindowStart = isAllTime ? undefined : new Date(Date.UTC(year + 1, 0, 1));
 
   const rows = await prisma.dailySubmission.groupBy({
     by: ["date"],
-    where: { userId, date: { gte: start } },
+    where: {
+      userId,
+      date: { gte: windowStart, ...(nextWindowStart ? { lt: nextWindowStart } : {}) },
+    },
     _sum: { count: true },
     orderBy: { date: "asc" },
   });
 
-  const submissions = rows.map((r) => ({
-    date: r.date.toISOString().split("T")[0],
-    count: r._sum.count || 0,
-  }));
+  const submissions = rows
+    .map((r) => ({
+      date: r.date.toISOString().split("T")[0],
+      count: r._sum.count || 0,
+    }))
+    .filter((s) => s.count > 0);
 
   const total = submissions.reduce((sum, s) => sum + s.count, 0);
-  const activeDays = submissions.filter((s) => s.count > 0).length;
+  const activeDays = submissions.length;
+
+  // Walk every day (not just stored rows) so gaps break the run correctly.
+  const countByDate = new Map(submissions.map((s) => [s.date, s.count]));
+  const todayMidnight = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+  let windowEnd: Date;
+  if (isAllTime) {
+    windowEnd = todayMidnight;
+  } else if (year === currentYear) {
+    windowEnd = todayMidnight;
+  } else {
+    windowEnd = new Date(Date.UTC(year, 11, 31));
+  }
+
   let longestRun = 0;
   let run = 0;
-  for (const s of submissions) {
-    if (s.count > 0) {
+  const cursor = new Date(windowStart);
+  while (cursor <= windowEnd) {
+    const key = cursor.toISOString().slice(0, 10);
+    if ((countByDate.get(key) || 0) > 0) {
       run++;
       longestRun = Math.max(longestRun, run);
     } else {
       run = 0;
     }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   const perActiveDay = activeDays > 0 ? Math.round((total / activeDays) * 10) / 10 : 0;
 
-  return { submissions, summary: { total, activeDays, longestRun, perActiveDay } };
+  return {
+    // null = every year on record.
+    year: isAllTime ? null : year,
+    years,
+    submissions,
+    summary: { total, activeDays, longestRun, perActiveDay },
+  };
 }
 
 export async function getPlatformRatingHistory(userId: string, platform: string) {
   const history = await prisma.ratingHistory.findMany({
     where: { userId, platform },
     orderBy: { date: "asc" },
+    select: {
+      date: true,
+      rating: true,
+      contestName: true,
+      contestUrl: true,
+    },
   });
-  return history.map((h) => ({ date: h.date, rating: h.rating }));
+  return history.map((h) => ({
+    date: h.date,
+    rating: h.rating,
+    ...(h.contestName ? { contestName: h.contestName } : {}),
+    ...(h.contestUrl ? { contestUrl: h.contestUrl } : {}),
+  }));
 }

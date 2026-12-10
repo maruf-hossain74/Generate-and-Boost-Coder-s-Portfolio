@@ -19,6 +19,7 @@ export const UserSchema = z.object({
   email: z.string().email(),
   cpfolioId: z.string().nullable(),
   displayName: z.string().nullable(),
+  clerkName: z.string().nullable().optional(),
   avatar: z.string().nullable(),
   bio: z.string().nullable(),
   badges: z.array(z.string()).default([]),
@@ -133,6 +134,8 @@ export const RatingHistorySchema = z.object({
   platform: z.string(),
   date: z.date(),
   rating: z.number(),
+  contestName: z.string().nullable().optional(),
+  contestUrl: z.string().nullable().optional(),
 });
 
 export type RatingHistory = z.infer<typeof RatingHistorySchema>;
@@ -187,6 +190,8 @@ export type HeatmapData = z.infer<typeof HeatmapDataSchema>;
 export const RatingHistoryPointSchema = z.object({
   date: z.date(),
   rating: z.number(),
+  contestName: z.string().optional(),
+  contestUrl: z.string().optional(),
 });
 
 export type RatingHistoryPoint = z.infer<typeof RatingHistoryPointSchema>;

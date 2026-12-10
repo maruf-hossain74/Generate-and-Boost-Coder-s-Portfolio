@@ -34,7 +34,7 @@ interface LeetCodeHistoryResponse {
     userContestRankingHistory: Array<{
       attended: boolean;
       rating: number;
-      contest: { startTime: number };
+      contest: { startTime: number; title: string; titleSlug: string };
     }>;
   };
 }
@@ -103,6 +103,8 @@ export class LeetCodeFetcher extends BaseFetcher {
                   rating
                   contest {
                     startTime
+                    title
+                    titleSlug
                   }
                 }
               }
@@ -144,16 +146,29 @@ export class LeetCodeFetcher extends BaseFetcher {
       };
 
       let submissions: Array<{ date: string; count: number }> = [];
-      let ratingHistory: Array<{ date: Date; rating: number }> = [];
+      const dayCount: Record<string, number> = {};
+      let streak = { currentStreak: 0, bestStreak: 0 };
+      let ratingHistory: Array<{
+        date: Date;
+        rating: number;
+        contestName?: string;
+        contestUrl?: string;
+      }> = [];
 
       try {
         const calendarRaw = calendarRes.data?.data?.matchedUser?.submissionCalendar;
         if (calendarRaw) {
-          const calendar = JSON.parse(calendarRaw);
-          submissions = Object.entries(calendar).map(([ts, count]) => ({
-            date: new Date(parseInt(ts) * 1000).toISOString().split("T")[0],
-            count: count as number,
-          }));
+          const calendar = JSON.parse(calendarRaw) as Record<string, number>;
+          submissions = Object.entries(calendar)
+            .filter(([, count]) => Number(count) > 0)
+            .map(([ts, count]) => {
+              // Calendar keys are epoch seconds at UTC midnight of each day.
+              const date = new Date(parseInt(ts, 10) * 1000).toISOString().split("T")[0];
+              dayCount[date] = (dayCount[date] || 0) + Number(count);
+              return { date, count: Number(count) };
+            });
+          // LeetCode exposes no lifetime streak API; derive it from the calendar.
+          streak = this.calculateStreak(dayCount);
         }
       } catch (e) {
         console.warn(`[LeetCode] Failed to parse submission calendar for ${handle}:`, e);
@@ -167,6 +182,10 @@ export class LeetCodeFetcher extends BaseFetcher {
             .map((entry) => ({
               date: new Date(entry.contest.startTime * 1000),
               rating: Math.round(entry.rating),
+              contestName: entry.contest.title,
+              contestUrl: entry.contest.titleSlug
+                ? `https://leetcode.com/contest/${entry.contest.titleSlug}/`
+                : undefined,
             }));
         }
       } catch (e) {
@@ -180,8 +199,8 @@ export class LeetCodeFetcher extends BaseFetcher {
           maxRating: Math.round(rating),
           rank: matchedUser.profile?.ranking ? `#${matchedUser.profile.ranking}` : "",
           globalRank,
-          dayStreak: 0,
-          bestStreak: 0,
+          dayStreak: streak.currentStreak,
+          bestStreak: streak.bestStreak,
           topics,
           submissions,
           ratingHistory,

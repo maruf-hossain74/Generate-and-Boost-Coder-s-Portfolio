@@ -39,6 +39,10 @@ interface CodeforcesUserRatingResponse {
   }>;
 }
 
+/** Codeforces returns at most 10 000 submissions per user.status page. */
+const SUBMISSION_PAGE_SIZE = 10_000;
+const MAX_SUBMISSION_PAGES = 10;
+
 const RANK_LABELS: Array<{ min: number; label: string }> = [
   { min: 3000, label: "Legendary Grandmaster" },
   { min: 2600, label: "International Grandmaster" },
@@ -103,16 +107,44 @@ export class CodeforcesFetcher extends BaseFetcher {
       }
 
       const submissions = statusRes.data?.result || [];
+
+      // Codeforces caps a page at 10 000 submissions; keep walking older pages
+      // so the heatmap carries the full history, not just the newest page.
+      if (!statusRes.error && submissions.length >= SUBMISSION_PAGE_SIZE) {
+        for (let page = 1; page < MAX_SUBMISSION_PAGES; page++) {
+          const pageRes = await this.makeRequest<CodeforcesUserStatusResponse>(
+            {
+              method: "GET",
+              url: `/user.status?handle=${handle}&from=${
+                1 + page * SUBMISSION_PAGE_SIZE
+              }&count=${SUBMISSION_PAGE_SIZE}`,
+            },
+            handle
+          );
+          // A partial history would look like "inactive years", so fail the
+          // whole fetch and let the sync keep the previously stored rows.
+          if (pageRes.error) {
+            throw new Error(
+              `Codeforces submission page ${page} failed: ${pageRes.error.message}`
+            );
+          }
+          const batch = pageRes.data?.result || [];
+          submissions.push(...batch);
+          if (batch.length < SUBMISSION_PAGE_SIZE) break;
+        }
+      }
+
       const solved = new Set<string>();
       const dayCount: Record<string, number> = {};
 
       for (const sub of submissions) {
-        if (sub.verdict === "OK") {
-          const key = `${sub.problem.contestId}-${sub.problem.index}`;
-          solved.add(key);
+        // Count every attempt (WA, TLE, CE …), not only accepted ones, so the
+        // heatmap reflects real activity the same way the AtCoder one does.
+        const date = new Date(sub.creationTimeSeconds * 1000).toISOString().split("T")[0];
+        dayCount[date] = (dayCount[date] || 0) + 1;
 
-          const date = new Date(sub.creationTimeSeconds * 1000).toISOString().split("T")[0];
-          dayCount[date] = (dayCount[date] || 0) + 1;
+        if (sub.verdict === "OK") {
+          solved.add(`${sub.problem.contestId}-${sub.problem.index}`);
         }
       }
 
@@ -136,13 +168,22 @@ export class CodeforcesFetcher extends BaseFetcher {
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count);
 
-      let ratingHistory: Array<{ date: Date; rating: number }> = [];
+      let ratingHistory: Array<{
+        date: Date;
+        rating: number;
+        contestName?: string;
+        contestUrl?: string;
+      }> = [];
       try {
         const ratingData = ratingRes.data?.result || [];
         if (ratingData.length > 0) {
           ratingHistory = ratingData.map((entry) => ({
             date: new Date(entry.ratingUpdateTimeSeconds * 1000),
             rating: entry.newRating,
+            contestName: entry.contestName,
+            contestUrl: entry.contestId
+              ? `https://codeforces.com/contest/${entry.contestId}`
+              : undefined,
           }));
         }
       } catch (e) {

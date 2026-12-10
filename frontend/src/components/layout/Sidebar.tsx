@@ -76,7 +76,7 @@ export default function Sidebar() {
     const { collapsed: c, withToggle } = opts;
     return (
       <div
-        className={`h-full bg-sidebar-bg border-r border-gray-800 flex flex-col ${
+        className={`h-full w-full bg-sidebar-bg border-r border-gray-800 flex flex-col ${
           c ? "px-3 py-6" : "p-6"
         }`}
       >

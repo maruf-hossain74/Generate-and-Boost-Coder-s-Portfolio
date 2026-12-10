@@ -36,7 +36,14 @@ export const FetcherPlatformDataSchema = z.object({
   topics: z.array(z.object({ name: z.string(), count: z.number() })),
   submissions: z.array(z.object({ date: z.string(), count: z.number() })),
   ratingHistory: z
-    .array(z.object({ date: z.date(), rating: z.number() }))
+    .array(
+      z.object({
+        date: z.date(),
+        rating: z.number(),
+        contestName: z.string().optional(),
+        contestUrl: z.string().optional(),
+      })
+    )
     .optional(),
   difficulty: z
     .object({ easy: z.number(), medium: z.number(), hard: z.number() })

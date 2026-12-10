@@ -5,6 +5,7 @@ CREATE TABLE "users" (
     "email" TEXT NOT NULL,
     "codefolio_id" TEXT,
     "display_name" TEXT DEFAULT '',
+    "clerk_name" TEXT,
     "avatar" TEXT DEFAULT '',
     "bio" TEXT DEFAULT '',
     "badges" TEXT[] DEFAULT ARRAY[]::TEXT[],
@@ -127,6 +128,8 @@ CREATE TABLE "rating_history" (
     "platform" TEXT NOT NULL,
     "date" TIMESTAMP(3) NOT NULL,
     "rating" INTEGER NOT NULL,
+    "contest_name" TEXT,
+    "contest_url" TEXT,
 
     CONSTRAINT "rating_history_pkey" PRIMARY KEY ("id")
 );

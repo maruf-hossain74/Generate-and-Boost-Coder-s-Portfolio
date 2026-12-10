@@ -20,28 +20,56 @@ async function fetchClerkProfile(clerkId: string): Promise<{ email?: string; dis
   }
 }
 
+// Short enough that a name/avatar change in Clerk shows up on the next page
+// load, long enough that we don't call Clerk on every single API request.
+const CLERK_PROFILE_SYNC_MS = 60 * 1000;
+const lastProfileSync = new Map<string, number>();
+
+/**
+ * Copies Clerk-managed fields onto the DB row at most once every few minutes,
+ * so a name/avatar change in Clerk reaches the portfolio even when the
+ * `user.updated` webhook cannot be delivered (e.g. local development).
+ *
+ * A display name edited inside CPFolio is preserved: it is only overwritten
+ * while it still matches the last name received from Clerk.
+ */
+export async function syncClerkProfile(user: User): Promise<User> {
+  const last = lastProfileSync.get(user.clerkId) ?? 0;
+  if (Date.now() - last < CLERK_PROFILE_SYNC_MS) return user;
+  lastProfileSync.set(user.clerkId, Date.now());
+
+  const profile = await fetchClerkProfile(user.clerkId);
+  if (!profile.displayName && !profile.avatar && !profile.email) return user;
+
+  const data: Record<string, string> = {};
+  const customized =
+    Boolean(user.displayName) && Boolean(user.clerkName) && user.displayName !== user.clerkName;
+
+  if (profile.displayName) {
+    if (profile.displayName !== user.clerkName) data.clerkName = profile.displayName;
+    if (!customized && profile.displayName !== user.displayName) {
+      data.displayName = profile.displayName;
+    }
+  }
+  if (profile.avatar && profile.avatar !== user.avatar) data.avatar = profile.avatar;
+  if (profile.email && user.email.endsWith("@clerk.user") && profile.email !== user.email) {
+    data.email = profile.email;
+  }
+
+  if (Object.keys(data).length === 0) return user;
+
+  try {
+    return (await prisma.user.update({ where: { id: user.id }, data })) as User;
+  } catch (err) {
+    console.error("Clerk profile sync failed:", err instanceof Error ? err.message : err);
+    return user;
+  }
+}
+
 async function ensureUserInDb(clerkId: string): Promise<User> {
   const existing = await prisma.user.findUnique({ where: { clerkId } });
   if (existing) {
-    if (existing.email.endsWith("@clerk.user")) {
-      const p = await fetchClerkProfile(clerkId);
-      if (p.email) {
-        try {
-          return (await prisma.user.update({
-            where: { id: existing.id },
-            data: {
-              email: p.email,
-              displayName: p.displayName || existing.displayName,
-              avatar: p.avatar || existing.avatar,
-              cpfolioId: p.cpfolioId || existing.cpfolioId,
-            },
-          })) as User;
-        } catch (err: any) {
-          console.error("Placeholder user heal failed:", err?.message || err);
-        }
-      }
-    }
-    return existing as User;
+    return await syncClerkProfile(existing as User);
   }
 
   const p = await fetchClerkProfile(clerkId);
@@ -53,6 +81,7 @@ async function ensureUserInDb(clerkId: string): Promise<User> {
         email: p.email || `${clerkId}@clerk.user`,
         cpfolioId: p.cpfolioId || clerkId,
         displayName: p.displayName || "",
+        clerkName: p.displayName,
         avatar: p.avatar || "",
       },
     })) as User;

@@ -140,7 +140,7 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: Sid
               title={`${b.name} — ${b.description}`}
               className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-[5px] text-[12px] ${
                 b.earned
-                  ? "border-gold/25 bg-gold/10 text-[#fcd34d]"
+                  ? "border-gold/25 bg-gold/10 text-gold-text"
                   : "border-border bg-card-bg text-text-muted opacity-60"
               }`}
             >

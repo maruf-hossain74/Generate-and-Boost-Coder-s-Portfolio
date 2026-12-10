@@ -17,6 +17,7 @@
   --color-accent-orange: var(--color-accent-orange);
   --color-accent-purple: var(--color-accent-purple);
   --color-gold: var(--color-gold);
+  --color-gold-text: var(--color-gold-text);
   --color-silver: var(--color-silver);
   --color-bronze: var(--color-bronze);
   --color-surface: var(--color-surface);
@@ -53,6 +54,7 @@
   --color-accent-orange: #f97316;
   --color-accent-purple: #a855f7;
   --color-gold: #f59e0b;
+  --color-gold-text: #fcd34d;
   --color-silver: #cbd5e1;
   --color-bronze: #d97706;
   --color-surface: #121927;
@@ -89,6 +91,7 @@
   --color-accent-orange: #ea580c;
   --color-accent-purple: #9333ea;
   --color-gold: #ca8a04;
+  --color-gold-text: #a16207;
   --color-silver: #64748b;
   --color-bronze: #b45309;
   --color-surface: #ffffff;

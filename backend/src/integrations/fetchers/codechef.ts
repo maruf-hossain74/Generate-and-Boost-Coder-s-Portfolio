@@ -87,7 +87,12 @@ export class CodeChefFetcher extends BaseFetcher {
       }
 
       // Rating history from all_rating variable
-      let ratingHistory: Array<{ date: Date; rating: number }> = [];
+      let ratingHistory: Array<{
+        date: Date;
+        rating: number;
+        contestName?: string;
+        contestUrl?: string;
+      }> = [];
       try {
         const allRating = this.extractAllRating(html);
         if (allRating && allRating.length > 0) {
@@ -138,7 +143,9 @@ export class CodeChefFetcher extends BaseFetcher {
     }
   }
 
-  private extractAllRating(html: string): Array<{ date: Date; rating: number }> | null {
+  private extractAllRating(
+    html: string
+  ): Array<{ date: Date; rating: number; contestName?: string; contestUrl?: string }> | null {
     const startIdx = html.indexOf("var all_rating");
     if (startIdx === -1) return null;
     const bracketStart = html.indexOf("[", startIdx);
@@ -155,7 +162,12 @@ export class CodeChefFetcher extends BaseFetcher {
     const entries = JSON.parse(json) as Array<Record<string, unknown>>;
 
     // CodeChef entries carry `end_date` (and getyear/getmonth/getday), not `date`.
-    const history: Array<{ date: Date; rating: number }> = [];
+    const history: Array<{
+      date: Date;
+      rating: number;
+      contestName?: string;
+      contestUrl?: string;
+    }> = [];
     for (const entry of entries) {
       const rating = Number(entry.rating);
       if (!Number.isFinite(rating) || rating <= 0) continue;
@@ -172,7 +184,15 @@ export class CodeChefFetcher extends BaseFetcher {
       }
 
       if (!Number.isFinite(date.getTime())) continue;
-      history.push({ date, rating });
+
+      const contestCode = typeof entry.code === "string" ? entry.code.trim() : "";
+      const contestName = typeof entry.name === "string" ? entry.name.trim() : "";
+      history.push({
+        date,
+        rating,
+        contestName: contestName || undefined,
+        contestUrl: contestCode ? `https://www.codechef.com/${contestCode}` : undefined,
+      });
     }
     return history;
   }

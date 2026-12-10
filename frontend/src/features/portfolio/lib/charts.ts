@@ -1,31 +1,30 @@
 import type { RatingHistoryPoint } from "@/lib/api/types";
-import { toDayKey } from "./format";
 
-/** Carry-forward series over the union of dates (raw shared-scale combined chart). */
+/**
+ * Per-contest series over the union of contest timestamps. Each platform only
+ * has a value at its own contests, so the chart draws discrete dots (and
+ * connects consecutive ones) instead of a carried-forward continuous line.
+ */
 export function buildCombinedSeries(
   histories: Record<string, RatingHistoryPoint[]>
 ): { dates: string[]; series: Array<{ platform: string; values: Array<number | null> }> } {
   const dateSet = new Set<string>();
   for (const points of Object.values(histories)) {
-    for (const p of points) dateSet.add(toDayKey(p.date));
+    for (const p of points) dateSet.add(p.date);
   }
   const dates = Array.from(dateSet).sort();
 
   const series = Object.entries(histories)
     .filter(([, points]) => points.length > 0)
     .map(([platform, points]) => {
-      const sorted = [...points].sort((a, b) => toDayKey(a.date).localeCompare(toDayKey(b.date)));
-      const values: Array<number | null> = [];
-      let idx = 0;
-      let last: number | null = null;
-      for (const date of dates) {
-        while (idx < sorted.length && toDayKey(sorted[idx].date) <= date) {
-          last = sorted[idx].rating;
-          idx++;
-        }
-        values.push(last);
+      const byDate = new Map<string, number>();
+      for (const p of [...points].sort((a, b) => a.date.localeCompare(b.date))) {
+        byDate.set(p.date, p.rating);
       }
-      return { platform, values };
+      return {
+        platform,
+        values: dates.map((date) => byDate.get(date) ?? null),
+      };
     });
 
   return { dates, series };

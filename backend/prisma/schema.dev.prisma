@@ -13,6 +13,8 @@ model User {
   email         String   @unique
   cpfolioId   String?  @unique @map("cpfolio_id")
   displayName   String?  @default("") @map("display_name")
+  /// Last name received from Clerk; used to detect in-app custom display names.
+  clerkName     String?  @map("clerk_name")
   avatar        String?  @default("")
   bio           String?  @default("")
   badges        String[] @default([])
@@ -154,6 +156,8 @@ model RatingHistory {
   platform  String
   date      DateTime
   rating    Int
+  contestName String? @map("contest_name")
+  contestUrl  String? @map("contest_url")
 
   @@unique([userId, platform, date])
   @@index([userId, platform, date])

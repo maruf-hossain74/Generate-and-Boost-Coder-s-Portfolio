@@ -93,7 +93,12 @@ export class TophFetcher extends BaseFetcher {
       }
 
       // Full rating history from the token-based charts API (rated users only)
-      const ratingHistory: Array<{ date: Date; rating: number }> = [];
+      const ratingHistory: Array<{
+        date: Date;
+        rating: number;
+        contestName?: string;
+        contestUrl?: string;
+      }> = [];
       if (accountToken) {
         const statsResult = await this.makeRequest<TophRatingStatsResponse>({
           method: "GET",
@@ -107,11 +112,18 @@ export class TophFetcher extends BaseFetcher {
               // First 8 hex chars of the Mongo-style contest id encode the contest time
               timestamp: parseInt(r.contestId?.substring(0, 8) || "0", 16) * 1000,
               rating: Math.round(r.rating),
+              contestName: r.contestTitle,
+              contestUrl: r.contestSlug ? `https://toph.co/c/${r.contestSlug}` : undefined,
             }))
             .filter((r) => Number.isFinite(r.timestamp) && r.timestamp > 0 && Number.isFinite(r.rating))
             .sort((a, b) => a.timestamp - b.timestamp);
           for (const r of withDates) {
-            ratingHistory.push({ date: new Date(r.timestamp), rating: r.rating });
+            ratingHistory.push({
+              date: new Date(r.timestamp),
+              rating: r.rating,
+              contestName: r.contestName,
+              contestUrl: r.contestUrl,
+            });
           }
         }
       }

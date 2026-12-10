@@ -79,6 +79,10 @@ export interface PlatformStatsPayload {
 export interface RatingHistoryPoint {
   date: string;
   rating: number;
+  /** Contest title, when the platform exposes it. */
+  contestName?: string;
+  /** Contest page URL, when the platform exposes it. */
+  contestUrl?: string;
 }
 
 export interface RatingHistoryPayload {
@@ -91,6 +95,10 @@ export interface PortfolioRatingHistoriesPayload {
 }
 
 export interface PortfolioActivityPayload {
+  /** Calendar year the payload covers (UTC day buckets); null = all years. */
+  year: number | null;
+  /** Years that have activity, newest first (current year always included). */
+  years: number[];
   submissions: HeatmapPoint[];
   summary: {
     total: number;

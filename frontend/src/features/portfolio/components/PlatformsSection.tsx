@@ -10,15 +10,75 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ExternalLink, X } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown, ExternalLink, X } from "lucide-react";
 import type { PortfolioPlatform, RatingHistoryPoint } from "@/lib/api/types";
-import { buildCombinedSeries, sparklinePath } from "@/features/portfolio/lib/charts";
+import { buildCombinedSeries } from "@/features/portfolio/lib/charts";
 import { formatRelativeTime, toDayKey } from "@/features/portfolio/lib/format";
 import { platformColor, platformLabel } from "@/features/portfolio/lib/meta";
 
 interface PlatformsSectionProps {
   platforms: PortfolioPlatform[];
   histories: Record<string, RatingHistoryPoint[]>;
+}
+
+type SortKey = "solved" | "rating" | "peak" | "standing" | "maxStreak";
+type SortDir = "asc" | "desc";
+
+/** Numeric value a row sorts on; `null` means "no data" and always sorts last. */
+function sortValue(p: PortfolioPlatform, key: SortKey): number | null {
+  switch (key) {
+    case "solved":
+      return p.totalSolved > 0 ? p.totalSolved : null;
+    case "rating":
+      return p.rating > 0 ? p.rating : null;
+    case "peak":
+      return p.maxRating > 0 ? p.maxRating : null;
+    case "maxStreak":
+      return p.bestStreak > 0 ? p.bestStreak : null;
+    case "standing":
+      return p.rankPosition > 0 ? p.rankPosition : null;
+  }
+}
+
+function SortableTh({
+  label,
+  column,
+  sortKey,
+  sortDir,
+  onSort,
+}: {
+  label: string;
+  column: SortKey;
+  sortKey: SortKey;
+  sortDir: SortDir;
+  onSort: (key: SortKey) => void;
+}) {
+  const active = column === sortKey;
+  return (
+    <th
+      className="px-3.5 py-[11px] font-medium"
+      aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        className={`inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-text-primary ${
+          active ? "text-text-primary" : ""
+        }`}
+      >
+        {label}
+        {active ? (
+          sortDir === "asc" ? (
+            <ChevronUp size={12} aria-hidden />
+          ) : (
+            <ChevronDown size={12} aria-hidden />
+          )
+        ) : (
+          <ChevronsUpDown size={12} className="opacity-50" aria-hidden />
+        )}
+      </button>
+    </th>
+  );
 }
 
 function standingOf(p: PortfolioPlatform): string {
@@ -48,11 +108,100 @@ function initialSelection(
   return withHistory?.platform ?? null;
 }
 
+interface ContestDotProps {
+  cx?: number;
+  cy?: number;
+  value?: number | null;
+  dataKey?: string | number;
+  payload?: { date?: string };
+  active?: boolean;
+  onPick?: (platform: string, date: string) => void;
+}
+
+/** One clickable dot per contest; invisible larger hit-area keeps it easy to tap. */
+function ContestDot({ cx, cy, value, dataKey, payload, active, onPick }: ContestDotProps) {
+  if (cx == null || cy == null || value == null || !dataKey || !payload?.date) {
+    return <g />;
+  }
+  const platform = String(dataKey);
+  const date = payload.date;
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={`Contest rating ${value}`}
+      className="cursor-pointer outline-none"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPick?.(platform, date);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onPick?.(platform, date);
+        }
+      }}
+    >
+      <circle cx={cx} cy={cy} r={9} fill="transparent" />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={active ? 5 : 2.75}
+        fill={platformColor(platform)}
+        stroke="var(--color-surface, #0d121b)"
+        strokeWidth={active ? 2 : 1}
+      />
+    </g>
+  );
+}
+
 export function PlatformsSection({ platforms, histories }: PlatformsSectionProps) {
   const [selected, setSelected] = useState<string | null>(() =>
     initialSelection(platforms, histories)
   );
   const selectedPlatform = platforms.find((p) => p.platform === selected) || null;
+
+  const [picked, setPicked] = useState<{ platform: string; day: string } | null>(null);
+
+  const handlePick = (platform: string, date: string) => {
+    const day = toDayKey(date);
+    setPicked((cur) =>
+      cur && cur.platform === platform && cur.day === day ? null : { platform, day }
+    );
+  };
+
+  // Every contest of the clicked platform on that day (a day can hold several).
+  const pickedContests = useMemo<RatingHistoryPoint[]>(() => {
+    if (!picked) return [];
+    return (histories[picked.platform] || [])
+      .filter((p) => toDayKey(p.date) === picked.day)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [picked, histories]);
+
+  const [sortKey, setSortKey] = useState<SortKey>("solved");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+
+  const handleSort = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
+
+  const sortedPlatforms = useMemo(() => {
+    const list = [...platforms];
+    list.sort((a, b) => {
+      const av = sortValue(a, sortKey);
+      const bv = sortValue(b, sortKey);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return sortDir === "asc" ? av - bv : bv - av;
+    });
+    return list;
+  }, [platforms, sortKey, sortDir]);
 
   // GitHub "contributions" are not a rating — keep them out of rating charts
   const combined = useMemo(() => {
@@ -73,8 +222,8 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
 
   const detailHistory = selected
     ? [...(histories[selected] || [])]
-        .sort((a, b) => toDayKey(a.date).localeCompare(toDayKey(b.date)))
-        .map((p) => ({ date: toDayKey(p.date), rating: p.rating }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((p) => ({ date: p.date, rating: p.rating }))
     : [];
 
   const hasAnyHistory = combined.series.length > 0;
@@ -119,32 +268,63 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
 
       {/* Table card */}
       <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-        <table className="w-full min-w-[640px] text-left">
+        <table className="w-full min-w-[560px] text-left">
           <thead>
             <tr className="border-b border-border text-[12px] font-medium text-text-muted">
               <th className="px-4 py-[11px] font-medium">Platform</th>
-              <th className="px-3.5 py-[11px] font-medium">Solved</th>
-              <th className="px-3.5 py-[11px] font-medium">Rating</th>
-              <th className="px-3.5 py-[11px] font-medium">Peak</th>
-              <th className="px-3.5 py-[11px] font-medium">Standing</th>
-              <th className="px-3.5 py-[11px] font-medium">Streak</th>
-              <th className="px-3.5 py-[11px] font-medium">Lifetime</th>
+              <SortableTh
+                label="Solved"
+                column="solved"
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTh
+                label="Rating"
+                column="rating"
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTh
+                label="Peak"
+                column="peak"
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTh
+                label="Standing"
+                column="standing"
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTh
+                label="Max Streak"
+                column="maxStreak"
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSort={handleSort}
+              />
             </tr>
           </thead>
           <tbody>
-            {platforms.map((p) => {
+            {sortedPlatforms.map((p) => {
               const on = selected === p.platform;
-              const hist =
-                p.platform === "github"
-                  ? []
-                  : (histories[p.platform] || []).map((h) => h.rating);
               return (
                 <tr
                   key={p.platform}
                   tabIndex={0}
-                  onClick={() => setSelected(on ? null : p.platform)}
+                  onClick={() => {
+                    setSelected(on ? null : p.platform);
+                    setPicked(null);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") setSelected(on ? null : p.platform);
+                    if (e.key === "Enter") {
+                      setSelected(on ? null : p.platform);
+                      setPicked(null);
+                    }
                   }}
                   style={on ? { boxShadow: `inset 3px 0 0 0 ${platformColor(p.platform)}` } : undefined}
                   className={`cursor-pointer border-b border-border text-[13px] transition-colors last:border-b-0 focus:outline-none ${
@@ -171,36 +351,14 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                   </td>
                   <td className="px-3.5 py-[11px] text-text-secondary">{standingOf(p)}</td>
                   <td className="px-3.5 py-[11px] font-mono text-text-primary">
-                    {p.dayStreak > 0 ? (
-                      <>
-                        {p.dayStreak}d{" "}
-                        <span className="text-text-muted">/ {p.bestStreak}d</span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-3.5 py-[11px]">
-                    {hist.length >= 2 ? (
-                      <svg width="96" height="26" aria-hidden>
-                        <path
-                          d={sparklinePath(hist, 96, 26)}
-                          fill="none"
-                          stroke={platformColor(p.platform)}
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    ) : (
-                      <span className="text-text-muted">—</span>
-                    )}
+                    {p.bestStreak > 0 ? `${p.bestStreak}d` : "—"}
                   </td>
                 </tr>
               );
             })}
             {platforms.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm text-text-muted">
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">
                   No platforms connected
                 </td>
               </tr>
@@ -218,11 +376,13 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
         <div className="min-w-0 p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3
-              className="text-[17px] font-bold"
+              className="text-[17px] font-bold text-text-primary"
               style={
+                // A selected platform keeps its brand colour; the combined view
+                // follows the active theme (dark → near-white, light → near-black).
                 selectedPlatform
                   ? { color: platformColor(selectedPlatform.platform) }
-                  : { color: "#e8edf7" }
+                  : undefined
               }
             >
               {selectedPlatform
@@ -230,7 +390,9 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                 : "Rating history"}
             </h3>
             <span className="text-[12px] text-text-muted">
-              {selectedPlatform ? "rating · lifetime" : "all platforms · lifetime"}
+              {selectedPlatform
+                ? "rating · lifetime"
+                : "all platforms · lifetime · click a dot for contest details"}
             </span>
           </div>
 
@@ -244,7 +406,7 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                       dataKey="date"
                       tick={{ fill: "#8f9bb3", fontSize: 10 }}
                       tickFormatter={(v: string) =>
-                        new Date(v + "T00:00:00Z").toLocaleDateString(undefined, {
+                        new Date(v).toLocaleDateString(undefined, {
                           month: "short",
                           year: "2-digit",
                         })
@@ -257,7 +419,11 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                       labelStyle={{ color: "#8f9bb3" }}
                       formatter={(v: number, name: string) => [v, platformLabel(name)]}
                       labelFormatter={(v: string) =>
-                        new Date(v + "T00:00:00Z").toLocaleDateString()
+                        new Date(v).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })
                       }
                     />
                     {combined.series.map((s) => (
@@ -267,8 +433,21 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                         dataKey={s.platform}
                         stroke={platformColor(s.platform)}
                         strokeWidth={1.75}
-                        dot={false}
-                        connectNulls={false}
+                        dot={(props) => {
+                          const dotProps = props as ContestDotProps;
+                          const day = dotProps.payload?.date
+                            ? toDayKey(dotProps.payload.date)
+                            : undefined;
+                          return (
+                            <ContestDot
+                              {...dotProps}
+                              active={picked?.platform === s.platform && picked?.day === day}
+                              onPick={handlePick}
+                            />
+                          );
+                        }}
+                        activeDot={false}
+                        connectNulls
                         isAnimationActive={false}
                       />
                     ))}
@@ -287,7 +466,7 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                     dataKey="date"
                     tick={{ fill: "#8f9bb3", fontSize: 10 }}
                     tickFormatter={(v: string) =>
-                      new Date(v + "T00:00:00Z").toLocaleDateString(undefined, {
+                      new Date(v).toLocaleDateString(undefined, {
                         month: "short",
                         year: "2-digit",
                       })
@@ -299,9 +478,7 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                     contentStyle={tooltipStyle()}
                     labelStyle={{ color: "#8f9bb3" }}
                     formatter={(v: number) => [v, "Rating"]}
-                    labelFormatter={(v: string) =>
-                      new Date(v + "T00:00:00Z").toLocaleDateString()
-                    }
+                    labelFormatter={(v: string) => new Date(v).toLocaleDateString()}
                   />
                   <Area
                     type="monotone"
@@ -320,6 +497,73 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
               </div>
             )}
           </div>
+
+          {/* Contest details for the clicked dot (all contests of that day) */}
+          {!selectedPlatform && picked && pickedContests.length > 0 && (
+            <div className="mt-3 rounded-xl border border-border bg-card-bg p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[12px] font-semibold text-text-primary">
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ background: platformColor(picked.platform) }}
+                  />
+                  {platformLabel(picked.platform)}
+                  <span className="font-normal text-text-muted">
+                    {new Date(`${picked.day}T00:00:00Z`).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                    {" · "}
+                    {pickedContests.length} contest{pickedContests.length === 1 ? "" : "s"}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPicked(null)}
+                  className="flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-[11px] text-text-muted transition-colors hover:text-text-primary"
+                >
+                  <X size={11} /> Close
+                </button>
+              </div>
+              <ul className="space-y-1.5">
+                {pickedContests.map((c, i) => (
+                  <li
+                    key={`${c.date}-${i}`}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {c.contestUrl ? (
+                        <a
+                          href={c.contestUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="truncate font-medium text-text-primary underline-offset-2 hover:text-accent-cyan hover:underline"
+                        >
+                          {c.contestName || "Contest"}
+                        </a>
+                      ) : (
+                        <span className="truncate text-text-secondary">
+                          {c.contestName || "Rating update"}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-[11px] text-text-muted">
+                        {new Date(c.date).toLocaleTimeString(undefined, {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                      <span className="font-mono font-semibold text-text-primary">
+                        {c.rating.toLocaleString()}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Legend for combined view */}
           {!selectedPlatform && hasAnyHistory && (

@@ -41,19 +41,23 @@ router.post("/clerk", async (req: Request, res: Response) => {
   try {
     switch (type) {
       case "user.created": {
+        const displayName =
+          `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User";
         await prisma.user.upsert({
           where: { clerkId: data.id },
           update: {
             email: data.email_addresses?.[0]?.email_address || `${data.id}@clerk.user`,
             cpfolioId: data.username || data.id,
-            displayName: `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User",
+            displayName,
+            clerkName: displayName,
             avatar: data.image_url || "",
           },
           create: {
             clerkId: data.id,
             email: data.email_addresses?.[0]?.email_address || `${data.id}@clerk.user`,
             cpfolioId: data.username || data.id,
-            displayName: `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User",
+            displayName,
+            clerkName: displayName,
             avatar: data.image_url || "",
             provider: "clerk",
           },
@@ -63,19 +67,34 @@ router.post("/clerk", async (req: Request, res: Response) => {
       }
 
       case "user.updated": {
+        const displayName =
+          `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User";
+        const existing = await prisma.user.findUnique({
+          where: { clerkId: data.id },
+          select: { displayName: true, clerkName: true },
+        });
+        // Keep a name customized inside CPFolio; only mirror Clerk while the
+        // stored name still matches the last Clerk-provided one.
+        let customized = false;
+        if (existing?.displayName && existing.clerkName) {
+          customized = existing.displayName !== existing.clerkName;
+        }
+
         await prisma.user.upsert({
           where: { clerkId: data.id },
           update: {
             email: data.email_addresses?.[0]?.email_address || `${data.id}@clerk.user`,
-            cpfolioId: data.username || data.id,
-            displayName: `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User",
+            // Never reset the portfolio slug on profile edits.
+            ...(customized ? {} : { displayName }),
+            clerkName: displayName,
             avatar: data.image_url || "",
           },
           create: {
             clerkId: data.id,
             email: data.email_addresses?.[0]?.email_address || `${data.id}@clerk.user`,
             cpfolioId: data.username || data.id,
-            displayName: `${data.first_name || ""} ${data.last_name || ""}`.trim() || data.username || "User",
+            displayName,
+            clerkName: displayName,
             avatar: data.image_url || "",
             provider: "clerk",
           },

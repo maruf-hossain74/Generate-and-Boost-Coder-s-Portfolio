@@ -14,6 +14,13 @@ const PLATFORM_RATING_FIELDS = {
 
 type PlatformKey = keyof typeof PLATFORM_RATING_FIELDS;
 
+/**
+ * Fetchers that return a user's *entire* submission history on every sync.
+ * Their daily rows are replaced (delete + insert) so historical counts can be
+ * corrected; every other platform is merged incrementally.
+ */
+const COMPLETE_HISTORY_PLATFORMS = new Set<string>(["codeforces", "atcoder"]);
+
 export async function syncUser(userId: string): Promise<SyncUserResult> {
   const startTime = Date.now();
 
@@ -64,9 +71,12 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       platform: string;
       date: Date;
       rating: number;
+      contestName?: string;
+      contestUrl?: string;
     }> = [];
 
     let platformsSynced = 0;
+    const replaceDailyPlatforms = new Set<string>();
 
     for (const conn of connections) {
       const fetcher = getFetcher(conn.platform);
@@ -116,6 +126,12 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
 
       // Collect submissions for batch insert
       if (data.submissions && data.submissions.length > 0) {
+        // These fetchers always return the complete history, so their stored
+        // rows are replaced below instead of merged (counts can change meaning
+        // over time, e.g. Codeforces switching from accepted-only days).
+        if (COMPLETE_HISTORY_PLATFORMS.has(conn.platform)) {
+          replaceDailyPlatforms.add(conn.platform);
+        }
         for (const sub of data.submissions) {
           allSubmissions.push({
             userId,
@@ -134,6 +150,8 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
             platform: conn.platform,
             date: rh.date,
             rating: rh.rating,
+            contestName: rh.contestName,
+            contestUrl: rh.contestUrl,
           });
         }
       }
@@ -155,12 +173,14 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         },
       });
 
-      // Current day rating history
-      if (data.rating && data.rating > 0) {
+      // Current-day rating point, only for platforms without a contest history.
+      // Anchored to UTC midnight so repeated syncs stay idempotent.
+      if (data.rating > 0 && (data.ratingHistory?.length ?? 0) === 0) {
+        const now = new Date();
         ratingHistoryEntries.push({
           userId,
           platform: conn.platform,
-          date: new Date(),
+          date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
           rating: data.rating,
         });
       }
@@ -168,14 +188,8 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
 
     // Batch insert submissions using createMany with skipDuplicates
     if (allSubmissions.length > 0) {
-      try {
-        await prisma.dailySubmission.createMany({
-          data: allSubmissions,
-          skipDuplicates: true,
-        });
-      } catch (e) {
-        console.error("[Sync] Failed to batch insert submissions:", e);
-        // Fallback to individual upserts
+      const upsertAll = async (): Promise<void> => {
+        // Fallback when a batch operation fails: one row at a time.
         for (const sub of allSubmissions) {
           try {
             await prisma.dailySubmission.upsert({
@@ -192,6 +206,63 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
           } catch (upsertError) {
             console.error("[Sync] Failed to upsert submission:", upsertError);
           }
+        }
+      };
+
+      if (replaceDailyPlatforms.size > 0) {
+        // Complete-history platforms are rewritten from scratch; otherwise a
+        // changed definition (e.g. Codeforces now counting every attempt)
+        // would never reach days that already exist in the table. The delete
+        // and insert share a transaction so history can never be left empty.
+        try {
+          await prisma.$transaction([
+            prisma.dailySubmission.deleteMany({
+              where: { userId, platform: { in: [...replaceDailyPlatforms] } },
+            }),
+            prisma.dailySubmission.createMany({
+              data: allSubmissions,
+              skipDuplicates: true,
+            }),
+          ]);
+        } catch (e) {
+          console.error("[Sync] Failed to rewrite daily submissions:", e);
+          await upsertAll();
+        }
+      } else {
+        try {
+          await prisma.dailySubmission.createMany({
+            data: allSubmissions,
+            skipDuplicates: true,
+          });
+        } catch (e) {
+          console.error("[Sync] Failed to batch insert submissions:", e);
+          await upsertAll();
+        }
+      }
+
+      // createMany skips days that already exist, so counts for the current
+      // day (and the last couple of days) would never grow. Refresh them.
+      const recentCutoff = new Date();
+      recentCutoff.setUTCHours(0, 0, 0, 0);
+      recentCutoff.setUTCDate(recentCutoff.getUTCDate() - 2);
+      for (const sub of allSubmissions) {
+        if (sub.date < recentCutoff) continue;
+        // Rows for complete-history platforms were just rewritten above.
+        if (replaceDailyPlatforms.has(sub.platform)) continue;
+        try {
+          await prisma.dailySubmission.upsert({
+            where: {
+              userId_date_platform: {
+                userId: sub.userId,
+                date: sub.date,
+                platform: sub.platform,
+              },
+            },
+            update: { count: sub.count },
+            create: sub,
+          });
+        } catch (upsertError) {
+          console.error("[Sync] Failed to refresh recent submission count:", upsertError);
         }
       }
     }
@@ -216,11 +287,47 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
                   date: rh.date,
                 },
               },
-              update: { rating: rh.rating },
+              update: {
+                rating: rh.rating,
+                ...(rh.contestName ? { contestName: rh.contestName } : {}),
+                ...(rh.contestUrl ? { contestUrl: rh.contestUrl } : {}),
+              },
               create: rh,
             });
           } catch (upsertError) {
             console.error("[Sync] Failed to upsert rating history:", upsertError);
+          }
+        }
+      }
+
+      // Rows stored before contest metadata existed keep null names; createMany
+      // skips them, so backfill the ones this sync now knows about.
+      const namedEntries = ratingHistoryEntries.filter((rh) => rh.contestName);
+      if (namedEntries.length > 0) {
+        const staleRows = await prisma.ratingHistory.findMany({
+          where: { userId, contestName: null },
+          select: { platform: true, date: true },
+        });
+        if (staleRows.length > 0) {
+          const staleKeys = new Set(
+            staleRows.map((row) => `${row.platform}|${row.date.getTime()}`)
+          );
+          for (const rh of namedEntries) {
+            if (!staleKeys.has(`${rh.platform}|${rh.date.getTime()}`)) continue;
+            try {
+              await prisma.ratingHistory.update({
+                where: {
+                  userId_platform_date: {
+                    userId,
+                    platform: rh.platform,
+                    date: rh.date,
+                  },
+                },
+                data: { contestName: rh.contestName, contestUrl: rh.contestUrl },
+              });
+            } catch (updateError) {
+              console.error("[Sync] Failed to backfill contest metadata:", updateError);
+            }
           }
         }
       }
