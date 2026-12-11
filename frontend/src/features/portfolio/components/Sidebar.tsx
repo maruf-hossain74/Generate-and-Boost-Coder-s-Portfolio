@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Copy, FileDown, Link2 } from "lucide-react";
 import type { PortfolioPlatform, UserPublic } from "@/lib/api/types";
 import { initialsOf, platformColor, platformLabel } from "@/features/portfolio/lib/meta";
@@ -6,9 +7,15 @@ import { initialsOf, platformColor, platformLabel } from "@/features/portfolio/l
 export interface SidebarBadge {
   id: string;
   name: string;
-  icon: string;
+  /** Short detail shown in the hover card. */
   description: string;
-  earned: boolean;
+  platform: string;
+  icon?: string;
+  imageUrl?: string;
+  svg?: string;
+  tier?: string;
+  stars?: number;
+  earnedAt?: string;
 }
 
 interface SidebarProps {
@@ -19,8 +26,149 @@ interface SidebarProps {
   badges: SidebarBadge[];
 }
 
+/** Badges shown before the "Show all" button appears (one 3-column row). */
+const BADGE_PREVIEW = 3;
+
+function formatEarned(date?: string): string {
+  if (!date) return "";
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime())) return date;
+  return parsed.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+}
+
+interface TooltipPosition {
+  left: number;
+  top: number;
+  above: boolean;
+}
+
+/** One badge card: original artwork on top, readable name and platform below.
+ * Hover/focus opens a fixed-position detail card so the sidebar's scroll
+ * container can never clip it. */
+function BadgeCard({ badge }: { badge: SidebarBadge }) {
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<TooltipPosition | null>(null);
+
+  const open = () => {
+    const el = anchorRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const width = 240; // w-60
+    const above = rect.bottom + 190 > window.innerHeight;
+    setPosition({
+      left: Math.min(
+        Math.max(8, rect.left + rect.width / 2 - width / 2),
+        window.innerWidth - width - 8
+      ),
+      top: above ? rect.top - 8 : rect.bottom + 8,
+      above,
+    });
+  };
+  const close = () => setPosition(null);
+
+  const earned = formatEarned(badge.earnedAt);
+
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        aria-label={`${badge.name} — ${badge.description}`}
+        onMouseEnter={open}
+        onMouseLeave={close}
+        onFocus={open}
+        onBlur={close}
+        className="group relative flex min-w-0 flex-col items-center gap-1 rounded-lg border border-border bg-card-bg px-1.5 pb-2 pt-2.5 text-center transition-all hover:-translate-y-0.5 hover:border-accent-cyan hover:shadow-sm focus:outline-none focus-visible:border-accent-cyan"
+      >
+        <span
+          className="absolute right-1.5 top-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ background: platformColor(badge.platform) }}
+          title={platformLabel(badge.platform)}
+        />
+        <span
+          aria-hidden
+          className="flex h-[52px] w-[52px] items-center justify-center text-[28px] leading-none"
+        >
+          {badge.svg ? (
+            // Original platform artwork (HackerRank hexagon medal).
+            <span
+              className="[&>svg]:h-full [&>svg]:w-full [&>svg]:drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.18)]"
+              dangerouslySetInnerHTML={{ __html: badge.svg }}
+            />
+          ) : badge.imageUrl ? (
+            <img src={badge.imageUrl} alt="" loading="lazy" className="h-12 w-12 object-contain" />
+          ) : (
+            <span className="select-none">{badge.icon || "🏅"}</span>
+          )}
+        </span>
+        <span className="line-clamp-2 min-h-[26px] w-full text-[10.5px] font-semibold leading-[1.2] text-text-primary">
+          {badge.name}
+        </span>
+        <span className="w-full truncate text-[9px] leading-none text-text-muted">
+          {platformLabel(badge.platform)}
+          {badge.stars ? ` · ${badge.stars}★` : ""}
+        </span>
+      </button>
+
+      {position &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed z-[100] w-60 rounded-lg border border-border bg-surface p-2.5 shadow-xl"
+            style={{
+              left: position.left,
+              top: position.top,
+              transform: position.above ? "translateY(-100%)" : undefined,
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              {badge.svg ? (
+                <span
+                  aria-hidden
+                  className="h-14 w-14 shrink-0 [&>svg]:h-full [&>svg]:w-full"
+                  dangerouslySetInnerHTML={{ __html: badge.svg }}
+                />
+              ) : badge.imageUrl ? (
+                <img
+                  src={badge.imageUrl}
+                  alt=""
+                  className="h-9 w-9 shrink-0 object-contain"
+                />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12px] font-semibold leading-snug text-text-primary">
+                    {badge.name}
+                  </span>
+                  {badge.stars ? (
+                    <span className="shrink-0 font-mono text-[10px] text-gold-text">
+                      {badge.stars}★
+                    </span>
+                  ) : null}
+                </div>
+                {badge.description && (
+                  <p className="mt-1 text-[11px] leading-snug text-text-secondary">
+                    {badge.description}
+                  </p>
+                )}
+                <p className="mt-1.5 text-[10px] text-text-muted">
+                  {platformLabel(badge.platform)}
+                  {earned ? ` · earned ${earned}` : ""}
+                </p>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
 export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: SidebarProps) {
   const [copied, setCopied] = useState(false);
+  const [showAllBadges, setShowAllBadges] = useState(false);
+
+  // A single 3-column grid: one row by default, all rows once expanded.
+  const visibleBadges = showAllBadges ? badges : badges.slice(0, BADGE_PREVIEW);
 
   const copyLink = async () => {
     try {
@@ -133,21 +281,26 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: Sid
 
       {/* Badges */}
       {badges.length > 0 && (
-        <div className="flex flex-wrap gap-[7px]">
-          {badges.map((b) => (
-            <div
-              key={b.id}
-              title={`${b.name} — ${b.description}`}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-[5px] text-[12px] ${
-                b.earned
-                  ? "border-gold/25 bg-gold/10 text-gold-text"
-                  : "border-border bg-card-bg text-text-muted opacity-60"
-              }`}
-            >
-              <span>{b.icon}</span>
-              {b.name}
-            </div>
-          ))}
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-text-muted">
+              Badges <span className="font-mono">({badges.length})</span>
+            </h3>
+            {badges.length > BADGE_PREVIEW && (
+              <button
+                type="button"
+                onClick={() => setShowAllBadges((v) => !v)}
+                className="text-[11px] font-semibold text-accent-cyan transition-opacity hover:opacity-80"
+              >
+                {showAllBadges ? "Show less" : `Show all (${badges.length})`}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {visibleBadges.map((b) => (
+              <BadgeCard key={b.id} badge={b} />
+            ))}
+          </div>
         </div>
       )}
     </aside>

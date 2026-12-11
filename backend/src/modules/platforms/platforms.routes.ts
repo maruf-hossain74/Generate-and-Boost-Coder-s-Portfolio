@@ -11,6 +11,7 @@ import {
 import { PlatformSchema } from "@cpfolio/contracts/models";
 import { getFetcher } from "../../integrations/fetchers/index";
 import { profileUrlFor } from "./platform.constants";
+import { clearPortfolioCache } from "../portfolio/portfolio.routes";
 
 const router = Router();
 
@@ -117,6 +118,12 @@ router.put("/sync", clerkAuth, async (req: Request, res: Response) => {
     }
 
     await syncUser(req.user.id);
+
+    const profile = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { cpfolioId: true },
+    });
+    if (profile?.cpfolioId) clearPortfolioCache(profile.cpfolioId);
 
     const updated = await prisma.platformConnection.findMany({
       where: { userId: req.user.id, isConnected: true },

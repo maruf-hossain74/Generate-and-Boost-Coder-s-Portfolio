@@ -28,6 +28,7 @@ model User {
   platformConnections PlatformConnection[]
   userStats         UserStats?
   dailySubmissions  DailySubmission[]
+  problemSubmissions ProblemSubmission[]
   contestReminders  ContestReminder[]
   leaderboardCache  LeaderboardCache?
   ratingHistory     RatingHistory[]
@@ -52,6 +53,7 @@ model PlatformConnection {
   rankPosition  Int      @default(0) @map("rank_position")
   topics        String[] @default([])
   topicStats    Json     @default("[]") @map("topic_stats")
+  badges        Json     @default("[]")
   lastSyncedAt  DateTime? @map("last_synced_at")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
@@ -163,4 +165,23 @@ model RatingHistory {
   @@unique([userId, platform, date])
   @@index([userId, platform, date])
   @@map("rating_history")
+}
+
+/// Newest per-problem submissions shown in the portfolio "Submissions" feed.
+model ProblemSubmission {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    String
+  externalId  String   @map("external_id")
+  problemName String   @map("problem_name")
+  problemUrl  String   @default("") @map("problem_url")
+  verdict     String   @default("")
+  language    String   @default("")
+  submittedAt DateTime @map("submitted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, platform, externalId])
+  @@index([userId, submittedAt])
+  @@map("problem_submissions")
 }

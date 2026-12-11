@@ -5,10 +5,37 @@ interface HackerRankBadge {
   badge_category?: string;
   category_name?: string | null;
   badge_name?: string;
+  badge_type?: string;
   solved?: number;
   total_challenges?: number;
+  stars?: number;
+  total_stars?: number;
   url?: string;
 }
+
+interface HackerRankBadgesResponse {
+  status?: boolean;
+  models?: HackerRankBadge[];
+}
+
+/** Domain-specific glyphs so star tracks are distinguishable at a glance. */
+const DOMAIN_ICONS: Record<string, string> = {
+  cpp: "⚙️",
+  java: "☕",
+  c: "🔧",
+  python: "🐍",
+  sql: "🗄️",
+  "problem-solving": "🧩",
+  ruby: "💎",
+  javascript: "🟨",
+  "10-days-of-javascript": "🟨",
+  "30-days-of-code": "🗓️",
+  "10-days-of-statistics": "📊",
+  go: "🐹",
+  rust: "🦀",
+  linux: "🐧",
+  shell: "🐚",
+};
 
 /**
  * The old /rest/hackers/{handle}/reputation API was shut down (404 for every
@@ -40,6 +67,100 @@ function extractBadges(payload: string): HackerRankBadge[] {
   return badges;
 }
 
+interface BadgeArtwork {
+  /** Domain slug from the icon file, e.g. "problem-solving". */
+  slug: string;
+  /** Medal colour tier: bronze | silver | gold. */
+  level: string;
+  /** Title printed on the medal. */
+  title: string;
+  /** Flat domain icon (svg) served by hrcdn. */
+  iconUrl: string;
+  /** Complete, sanitized hexagon medal markup. */
+  svg: string;
+}
+
+/** Finds the whole `<svg class="hexagon">…</svg>` element, counting nested svgs. */
+function extractHexagon(block: string): string | null {
+  const start = block.search(/<svg\b[^>]*class="hexagon"/);
+  if (start < 0) return null;
+  const re = /<svg\b|<\/svg>/g;
+  re.lastIndex = start;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(block))) {
+    if (match[0] === "</svg>") {
+      depth -= 1;
+      if (depth === 0) return block.slice(start, re.lastIndex);
+    } else {
+      depth += 1;
+    }
+  }
+  return null;
+}
+
+/**
+ * Strips anything executable from HackerRank's medal markup and namespaces its
+ * gradient ids so several medals can live in the same document.
+ */
+function sanitizeMedalSvg(svg: string, prefix: string): string {
+  let out = svg
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "")
+    .replace(/xlink:href=/g, "href=")
+    // HackerRank positions the title with text-anchor:middle from its
+    // stylesheet; inline the rule (plus its font/fill) or the title sits
+    // left-aligned in the medal.
+    .replace(
+      /<text class="badge-title"/g,
+      '<text class="badge-title" fill="#39424e" text-anchor="middle" font-family="AvenirNext-Medium, \'Segoe UI\', Ubuntu, \'Helvetica Neue\', Helvetica, Arial, sans-serif" font-weight="600"'
+    )
+    .replace(/<path class="star"/g, '<path class="star" fill="#39424e"');
+
+  out = out.replace(/id="([^"]+)"/g, (_m, id: string) => `id="${prefix}-${id}"`);
+  out = out.replace(/url\(#([^)]+)\)/g, (_m, id: string) => `url(#${prefix}-${id})`);
+  return out.replace(/^<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+}
+
+/** Reads the earned medals out of the profile's "Badges" `<section>`. */
+function extractBadgeArtwork(html: string): Map<string, BadgeArtwork> {
+  const artworks = new Map<string, BadgeArtwork>();
+  const start = html.indexOf('class="hacker-badges-v2"');
+  if (start < 0) return artworks;
+  const end = html.indexOf("</section>", start);
+  const section = html.slice(start, end < 0 ? undefined : end);
+
+  for (const block of section.split('<div class="hacker-badge">').slice(1)) {
+    const iconUrl = block.match(/<image[^>]*?(?:xlink:)?href="([^"]+)"/)?.[1];
+    const slug = iconUrl?.match(/\/([a-z0-9-]+)-[0-9a-f]{6,}\.svg$/)?.[1];
+    const hexagon = extractHexagon(block);
+    if (!slug || !iconUrl || !hexagon) continue;
+    const level = block.match(/ui-badge level-([a-z]+)/)?.[1] || "";
+    const rawTitle = block.match(/<text class="badge-title"[^>]*>([^<]*)<\/text>/)?.[1] || "";
+    artworks.set(slug, {
+      slug,
+      level,
+      title: decodeEntities(rawTitle).trim(),
+      iconUrl,
+      svg: sanitizeMedalSvg(hexagon, `hr-${slug}`),
+    });
+  }
+  return artworks;
+}
+
+/** Minimal entity decoding for badge titles. */
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
 export class HackerRankFetcher extends BaseFetcher {
   constructor() {
     super(PLATFORM_CONFIGS_TYPED.hackerrank);
@@ -49,11 +170,20 @@ export class HackerRankFetcher extends BaseFetcher {
     const startTime = Date.now();
 
     try {
-      const result = await this.makeRequest<string>({
-        method: "GET",
-        url: `/profile/${handle}`,
-        responseType: "text",
-      }, handle);
+      // The profile HTML carries solved counts; the REST endpoint carries the
+      // per-domain star badges shown in the profile's "Badges" panel.
+      const [result, badgeResult] = await Promise.all([
+        this.makeRequest<string>({
+          method: "GET",
+          url: `/profile/${handle}`,
+          responseType: "text",
+        }, handle),
+        this.makeRequest<HackerRankBadgesResponse>({
+          method: "GET",
+          url: `/rest/hackers/${encodeURIComponent(handle)}/badges`,
+          headers: { Accept: "application/json" },
+        }, handle),
+      ]);
 
       if (result.error || !result.data) {
         return {
@@ -101,6 +231,39 @@ export class HackerRankFetcher extends BaseFetcher {
       );
       const level = levelMatch ? parseInt(levelMatch[1], 10) : 0;
 
+      // Only earned star tracks (stars > 0) are shown; a badge is the domain
+      // (C++, Java, Problem Solving…) plus its star count. The profile HTML
+      // also embeds the exact hexagon medal (tier gradient, domain icon, title
+      // and stars) rendered in the "Badges" panel.
+      const artwork = extractBadgeArtwork(result.data);
+      const profileBadges: NonNullable<FetcherPlatformData["badges"]> = [];
+      for (const b of badgeResult.data?.models || []) {
+        const stars = b.stars || 0;
+        if (stars <= 0 || !b.badge_name) continue;
+        const totalStars = b.total_stars || 5;
+        const solved = b.solved || 0;
+        const totalChallenges = b.total_challenges || 0;
+        const art = artwork.get(b.badge_type || "");
+        profileBadges.push({
+          id: `hackerrank-${b.badge_type || b.badge_name}`,
+          name: art?.title || b.badge_name,
+          description: [
+            `${stars}/${totalStars} stars`,
+            totalChallenges > 0 ? `${solved}/${totalChallenges} challenges` : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          icon: DOMAIN_ICONS[b.badge_type || ""] || "⭐",
+          imageUrl: art?.iconUrl,
+          svg: art?.svg,
+          tier: art?.level ? `${art.level} medal` : `${stars}-star`,
+          stars,
+        });
+      }
+      profileBadges.sort(
+        (a, b) => (b.stars || 0) - (a.stars || 0) || a.name.localeCompare(b.name)
+      );
+
       return {
         data: {
           totalSolved,
@@ -112,6 +275,9 @@ export class HackerRankFetcher extends BaseFetcher {
           bestStreak: 0,
           topics,
           submissions: [],
+          // A failed badge request keeps the previously stored stars instead
+          // of wiping them on a transient error.
+          ...(badgeResult.error ? {} : { badges: profileBadges }),
         },
         error: null,
         retries: result.retries,

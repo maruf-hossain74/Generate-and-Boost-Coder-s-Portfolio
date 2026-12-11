@@ -1,4 +1,5 @@
 import prisma from "../../db/prisma";
+import { Prisma } from "@prisma/client";
 import { getFetcher } from "../../integrations/fetchers/index";
 import { SyncUserResult, SyncAllResult, FetcherPlatformData } from "../../integrations/fetcher.types";
 
@@ -73,6 +74,17 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       rating: number;
       contestName?: string;
       contestUrl?: string;
+    }> = [];
+
+    const recentSubmissions: Array<{
+      userId: string;
+      platform: string;
+      externalId: string;
+      problemName: string;
+      problemUrl: string;
+      verdict: string;
+      language: string;
+      submittedAt: Date;
     }> = [];
 
     let platformsSynced = 0;
@@ -156,13 +168,33 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         }
       }
 
+      // Collect newest per-problem attempts for the submissions feed
+      if (data.recentSubmissions && data.recentSubmissions.length > 0) {
+        for (const sub of data.recentSubmissions) {
+          recentSubmissions.push({
+            userId,
+            platform: conn.platform,
+            externalId: sub.id,
+            problemName: sub.name.slice(0, 300),
+            problemUrl: sub.url.slice(0, 500),
+            verdict: sub.verdict || "",
+            language: sub.language || "",
+            submittedAt: sub.submittedAt,
+          });
+        }
+      }
+
       // Update platform connection with current rating + standing
+      const badgeJson = data.badges
+        ? (JSON.parse(JSON.stringify(data.badges)) as Prisma.InputJsonValue)
+        : undefined;
       await prisma.platformConnection.update({
         where: { id: conn.id },
         data: {
           totalSolved: data.totalSolved || 0,
           topics: (data.topics || []).slice(0, 20).map(t => t.name),
           topicStats: (data.topics || []).slice(0, 20),
+          ...(badgeJson ? { badges: badgeJson } : {}),
           dayStreak: data.dayStreak || 0,
           bestStreak: data.bestStreak || 0,
           lastSyncedAt: new Date(),
@@ -329,6 +361,61 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
               console.error("[Sync] Failed to backfill contest metadata:", updateError);
             }
           }
+        }
+      }
+    }
+
+    // Persist the newest per-problem attempts, then trim each platform to a
+    // small window (the portfolio feed never shows more than 200 rows).
+    if (recentSubmissions.length > 0) {
+      try {
+        await prisma.problemSubmission.createMany({
+          data: recentSubmissions,
+          skipDuplicates: true,
+        });
+      } catch (e) {
+        console.error("[Sync] Failed to batch insert problem submissions:", e);
+        for (const sub of recentSubmissions) {
+          try {
+            await prisma.problemSubmission.upsert({
+              where: {
+                userId_platform_externalId: {
+                  userId: sub.userId,
+                  platform: sub.platform,
+                  externalId: sub.externalId,
+                },
+              },
+              update: {
+                problemName: sub.problemName,
+                problemUrl: sub.problemUrl,
+                verdict: sub.verdict,
+                language: sub.language,
+                submittedAt: sub.submittedAt,
+              },
+              create: sub,
+            });
+          } catch (upsertError) {
+            console.error("[Sync] Failed to upsert problem submission:", upsertError);
+          }
+        }
+      }
+
+      const platforms = new Set(recentSubmissions.map((sub) => sub.platform));
+      for (const platform of platforms) {
+        try {
+          const stale = await prisma.problemSubmission.findMany({
+            where: { userId, platform },
+            orderBy: { submittedAt: "desc" },
+            skip: 120,
+            select: { id: true },
+          });
+          if (stale.length > 0) {
+            await prisma.problemSubmission.deleteMany({
+              where: { id: { in: stale.map((row) => row.id) } },
+            });
+          }
+        } catch (pruneError) {
+          console.error("[Sync] Failed to prune problem submissions:", pruneError);
         }
       }
     }

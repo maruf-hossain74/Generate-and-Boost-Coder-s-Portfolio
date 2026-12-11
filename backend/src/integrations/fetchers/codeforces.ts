@@ -16,10 +16,13 @@ interface CodeforcesUserInfoResponse {
 interface CodeforcesUserStatusResponse {
   status: string;
   result: Array<{
+    id: number;
     verdict: string;
+    programmingLanguage?: string;
     problem: {
       contestId: number;
       index: string;
+      name: string;
       tags: string[];
     };
     creationTimeSeconds: number;
@@ -168,6 +171,21 @@ export class CodeforcesFetcher extends BaseFetcher {
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count);
 
+      // Newest attempts for the portfolio "Submissions" feed.
+      const recentSubmissions = [...submissions]
+        .sort((a, b) => b.creationTimeSeconds - a.creationTimeSeconds)
+        .slice(0, 120)
+        .map((sub) => ({
+          id: String(sub.id),
+          name: sub.problem.name || `${sub.problem.index}`,
+          url: sub.problem.contestId
+            ? `https://codeforces.com/contest/${sub.problem.contestId}/problem/${sub.problem.index}`
+            : "https://codeforces.com/problemset",
+          verdict: formatCodeforcesVerdict(sub.verdict),
+          language: sub.programmingLanguage || "",
+          submittedAt: new Date(sub.creationTimeSeconds * 1000),
+        }));
+
       let ratingHistory: Array<{
         date: Date;
         rating: number;
@@ -201,6 +219,7 @@ export class CodeforcesFetcher extends BaseFetcher {
           bestStreak,
           topics,
           submissions: submissionsArr,
+          recentSubmissions,
           ratingHistory,
         },
         error: null,
@@ -229,6 +248,28 @@ export class CodeforcesFetcher extends BaseFetcher {
       return false;
     }
   }
+}
+
+function formatCodeforcesVerdict(verdict?: string): string {
+  if (!verdict) return "";
+  const labels: Record<string, string> = {
+    OK: "Accepted",
+    WRONG_ANSWER: "Wrong Answer",
+    TIME_LIMIT_EXCEEDED: "Time Limit Exceeded",
+    MEMORY_LIMIT_EXCEEDED: "Memory Limit Exceeded",
+    RUNTIME_ERROR: "Runtime Error",
+    COMPILATION_ERROR: "Compilation Error",
+    PRESENTATION_ERROR: "Presentation Error",
+    IDLENESS_LIMIT_EXCEEDED: "Idleness Limit Exceeded",
+    SECURITY_VIOLATED: "Security Violated",
+    CRASHED: "Crashed",
+    CHALLENGE_FAILED: "Challenge Failed",
+    SKIPPED: "Skipped",
+    PARTIAL: "Partial",
+    REJECTED: "Rejected",
+    TESTING: "Testing",
+  };
+  return labels[verdict] || verdict.replace(/_/g, " ");
 }
 
 function createNotFoundError(handle: string): FetcherError {

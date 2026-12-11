@@ -12,7 +12,21 @@ interface LeetCodeProfileResponse {
         ranking: number;
         reputation: number;
       } | null;
+      badges?: Array<{
+        id: string;
+        displayName: string;
+        icon?: string;
+        creationDate?: string;
+      }> | null;
     } | null;
+    /** Root-level field; not available on matchedUser in the current schema. */
+    recentSubmissionList?: Array<{
+      title: string;
+      titleSlug: string;
+      timestamp: string;
+      statusDisplay?: string;
+      lang?: string;
+    }> | null;
     userContestRanking: {
       rating: number;
       attendedContestsCount: number;
@@ -67,6 +81,19 @@ export class LeetCodeFetcher extends BaseFetcher {
                     ranking
                     reputation
                   }
+                  badges {
+                    id
+                    displayName
+                    icon
+                    creationDate
+                  }
+                }
+                recentSubmissionList(username:$username, limit: 20) {
+                  title
+                  titleSlug
+                  timestamp
+                  statusDisplay
+                  lang
                 }
                 userContestRanking(username:$username) {
                   rating
@@ -145,6 +172,30 @@ export class LeetCodeFetcher extends BaseFetcher {
         hard: topics[2].count,
       };
 
+      const profileBadges: NonNullable<FetcherPlatformData["badges"]> = (
+        matchedUser.badges || []
+      )
+        .filter((b) => b.displayName)
+        .map((b) => ({
+          id: `leetcode-${b.id}`,
+          name: b.displayName,
+          description: b.creationDate ? `Earned ${b.creationDate}` : "LeetCode badge",
+          icon: "🏅",
+          imageUrl: b.icon || undefined,
+          earnedAt: b.creationDate || undefined,
+        }));
+
+      const recentSubmissions = (profileRes.data.data.recentSubmissionList || [])
+        .filter((s) => s.titleSlug && s.timestamp)
+        .map((s) => ({
+          id: `${s.titleSlug}:${s.timestamp}`,
+          name: s.title,
+          url: `https://leetcode.com/problems/${s.titleSlug}/`,
+          verdict: s.statusDisplay || "",
+          language: s.lang || "",
+          submittedAt: new Date(Number(s.timestamp) * 1000),
+        }));
+
       let submissions: Array<{ date: string; count: number }> = [];
       const dayCount: Record<string, number> = {};
       let streak = { currentStreak: 0, bestStreak: 0 };
@@ -203,8 +254,10 @@ export class LeetCodeFetcher extends BaseFetcher {
           bestStreak: streak.bestStreak,
           topics,
           submissions,
+          recentSubmissions,
           ratingHistory,
           difficulty,
+          badges: profileBadges,
         },
         error: null,
         retries: Math.max(profileRes.retries, calendarRes.retries, historyRes.retries),

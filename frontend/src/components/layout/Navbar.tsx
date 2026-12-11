@@ -12,11 +12,17 @@ export default function Navbar() {
   const [syncing, setSyncing] = useState(false);
 
   const handleSync = async () => {
+    if (syncing) return;
     setSyncing(true);
     try {
       await api.put("/platforms/sync");
       await refreshUser();
-    } catch {
+      // Let the portfolio view re-fetch fresh data without a full reload.
+      window.dispatchEvent(new Event("cpfolio:synced"));
+    } catch (error) {
+      console.error("Sync failed:", error);
+    } finally {
+      // Stop the spinner on success *and* failure — the request can be slow.
       setSyncing(false);
     }
   };
@@ -31,8 +37,9 @@ export default function Navbar() {
           <button
             onClick={handleSync}
             disabled={syncing}
+            aria-busy={syncing}
             className="p-2 rounded-lg text-accent-cyan hover:bg-accent-cyan/10 transition-colors disabled:opacity-50"
-            title="Sync data from connected platforms"
+            title={syncing ? "Syncing…" : "Sync data from connected platforms"}
           >
             <RefreshCw className={`w-5 h-5 ${syncing ? "animate-spin" : ""}`} />
           </button>

@@ -48,6 +48,37 @@ export const FetcherPlatformDataSchema = z.object({
   difficulty: z
     .object({ easy: z.number(), medium: z.number(), hard: z.number() })
     .optional(),
+  // Earned profile badges (HackerRank stars, CodeChef/Toph/LeetCode awards).
+  badges: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        description: z.string().optional(),
+        icon: z.string().optional(),
+        imageUrl: z.string().optional(),
+        // Inline artwork copied from the platform page (e.g. HackerRank's
+        // hexagon medal SVG), rendered with dangerouslySetInnerHTML.
+        svg: z.string().optional(),
+        tier: z.string().optional(),
+        stars: z.number().optional(),
+        earnedAt: z.string().optional(),
+      })
+    )
+    .optional(),
+  // Newest per-problem submissions (not the daily heatmap counts).
+  recentSubmissions: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        url: z.string(),
+        verdict: z.string().optional(),
+        language: z.string().optional(),
+        submittedAt: z.date(),
+      })
+    )
+    .optional(),
 });
 
 export type FetcherPlatformData = z.infer<typeof FetcherPlatformDataSchema>;

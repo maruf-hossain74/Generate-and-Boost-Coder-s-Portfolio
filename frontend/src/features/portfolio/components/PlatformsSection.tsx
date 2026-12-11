@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -19,6 +19,8 @@ import { platformColor, platformLabel } from "@/features/portfolio/lib/meta";
 interface PlatformsSectionProps {
   platforms: PortfolioPlatform[];
   histories: Record<string, RatingHistoryPoint[]>;
+  /** Reports the highlighted row (null = combined "all platforms" view). */
+  onSelectionChange?: (platform: string | null) => void;
 }
 
 type SortKey = "solved" | "rating" | "peak" | "standing" | "maxStreak";
@@ -155,11 +157,25 @@ function ContestDot({ cx, cy, value, dataKey, payload, active, onPick }: Contest
   );
 }
 
-export function PlatformsSection({ platforms, histories }: PlatformsSectionProps) {
+export function PlatformsSection({
+  platforms,
+  histories,
+  onSelectionChange,
+}: PlatformsSectionProps) {
   const [selected, setSelected] = useState<string | null>(() =>
     initialSelection(platforms, histories)
   );
   const selectedPlatform = platforms.find((p) => p.platform === selected) || null;
+
+  // Let the parent (Submissions feed) follow the highlighted row.
+  useEffect(() => {
+    onSelectionChange?.(selected);
+  }, [selected, onSelectionChange]);
+
+  const select = (platform: string | null) => {
+    setSelected(platform);
+    setPicked(null);
+  };
 
   const [picked, setPicked] = useState<{ platform: string; day: string } | null>(null);
 
@@ -317,13 +333,11 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
                   key={p.platform}
                   tabIndex={0}
                   onClick={() => {
-                    setSelected(on ? null : p.platform);
-                    setPicked(null);
+                    select(on ? null : p.platform);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      setSelected(on ? null : p.platform);
-                      setPicked(null);
+                      select(on ? null : p.platform);
                     }
                   }}
                   style={on ? { boxShadow: `inset 3px 0 0 0 ${platformColor(p.platform)}` } : undefined}
@@ -588,7 +602,7 @@ export function PlatformsSection({ platforms, histories }: PlatformsSectionProps
               <h3 className="text-[17px] font-bold text-text-primary">Details</h3>
               <button
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={() => select(null)}
                 className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text-muted transition-colors hover:text-text-primary"
               >
                 <X size={12} /> All platforms

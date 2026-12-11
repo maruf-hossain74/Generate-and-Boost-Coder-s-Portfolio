@@ -1,36 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "@/lib/api/client";
 import type {
   PortfolioActivityPayload,
   PortfolioPayload,
   PortfolioRatingHistoriesPayload,
+  PortfolioSubmissionsPayload,
 } from "@/lib/api/types";
 import { KpiStrip } from "@/features/portfolio/components/KpiStrip";
 import { SkillSection } from "@/features/portfolio/components/SkillSection";
 import { PlatformsSection } from "@/features/portfolio/components/PlatformsSection";
+import { SubmissionsSection } from "@/features/portfolio/components/SubmissionsSection";
 import { ActivitySection } from "@/features/portfolio/components/ActivitySection";
-import { Sidebar } from "@/features/portfolio/components/Sidebar";
+import { Sidebar, type SidebarBadge } from "@/features/portfolio/components/Sidebar";
 import { formatRelativeTime } from "@/features/portfolio/lib/format";
+import { platformLabel } from "@/features/portfolio/lib/meta";
 import { useAuth } from "@/providers/AuthContext";
-
-interface BadgeDef {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  earned: boolean;
-}
-
-const BADGE_DEFS: Array<Omit<BadgeDef, "earned">> = [
-  { id: "solved50", name: "Problem Solver I", icon: "🔥", description: "Solved 50+ problems" },
-  { id: "solved100", name: "Problem Solver II", icon: "⚡", description: "Solved 100+ problems" },
-  { id: "solved250", name: "Problem Solver III", icon: "🌟", description: "Solved 250+ problems" },
-  { id: "solved500", name: "Problem Solver IV", icon: "🏆", description: "Solved 500+ problems" },
-  { id: "streak30", name: "Consistency I", icon: "📅", description: "30+ day streak" },
-  { id: "streak100", name: "Consistency II", icon: "💎", description: "100+ day streak" },
-  { id: "platforms5", name: "Platform Explorer", icon: "🌐", description: "Connected 5+ platforms" },
-];
 
 export default function Portfolio() {
   const { cpfolioId: routeId } = useParams<{ cpfolioId: string }>();
@@ -43,45 +28,84 @@ export default function Portfolio() {
 
   const [data, setData] = useState<PortfolioPayload | null>(null);
   const [histories, setHistories] = useState<PortfolioRatingHistoriesPayload["histories"]>({});
+  const [submissions, setSubmissions] = useState<PortfolioSubmissionsPayload["submissions"]>([]);
+  const [submissionsLoading, setSubmissionsLoading] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [activity, setActivity] = useState<PortfolioActivityPayload | null>(null);
   const [activityYear, setActivityYear] = useState<number | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** Bumped after a manual navbar sync so the page re-fetches in place. */
+  const [refreshToken, setRefreshToken] = useState(0);
+  const hasDataRef = useRef(false);
+  const lastPortfolioRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const handleSynced = () => setRefreshToken((token) => token + 1);
+    window.addEventListener("cpfolio:synced", handleSynced);
+    return () => window.removeEventListener("cpfolio:synced", handleSynced);
+  }, []);
 
   useEffect(() => {
     if (!effectiveId) {
       setLoading(false);
       return;
     }
-    // A different portfolio starts from its current-year activity again.
-    setActivityYear(null);
-    setActivity(null);
+    // Only a different portfolio resets the on-screen state; a sync refresh
+    // keeps the chosen year, platform and expanded feed.
+    if (lastPortfolioRef.current !== effectiveId) {
+      lastPortfolioRef.current = effectiveId;
+      hasDataRef.current = false;
+      setActivityYear(null);
+      setActivity(null);
+      setSubmissions([]);
+      setSelectedPlatform(null);
+    }
     let alive = true;
     const controller = new AbortController();
 
     (async () => {
       try {
-        setLoading(true);
+        if (!hasDataRef.current) setLoading(true);
         setError(null);
         const portfolioRes = await api.get(`/user/portfolio/${effectiveId}`, {
           signal: controller.signal,
         });
         if (!alive) return;
         setData(portfolioRes.data as PortfolioPayload);
+        hasDataRef.current = true;
         setLoading(false);
 
-        // Secondary data (charts) loads after first paint; non-fatal.
-        const historyRes = await api
-          .get(`/user/portfolio/${effectiveId}/rating-history`, { signal: controller.signal })
-          .catch(() => null);
+        // Secondary data (charts + submissions) loads after first paint; non-fatal.
+        setSubmissionsLoading(true);
+        const [historyRes, submissionsRes] = await Promise.all([
+          api
+            .get(`/user/portfolio/${effectiveId}/rating-history`, { signal: controller.signal })
+            .catch(() => null),
+          api
+            .get(`/user/portfolio/${effectiveId}/submissions`, { signal: controller.signal })
+            .catch(() => null),
+        ]);
         if (!alive) return;
         if (historyRes?.data) {
           setHistories((historyRes.data as PortfolioRatingHistoriesPayload).histories || {});
         }
+        if (submissionsRes?.data) {
+          setSubmissions(
+            (submissionsRes.data as PortfolioSubmissionsPayload).submissions || []
+          );
+        }
+        setSubmissionsLoading(false);
       } catch (err: unknown) {
         if (!alive || (err as { code?: string })?.code === "ERR_CANCELED") return;
+        // A failed background refresh keeps the last good snapshot on screen.
+        if (hasDataRef.current) {
+          console.error("Portfolio refresh failed:", err);
+          setSubmissionsLoading(false);
+          return;
+        }
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 404) {
           setError("user_not_found");
@@ -96,7 +120,7 @@ export default function Portfolio() {
       alive = false;
       controller.abort();
     };
-  }, [effectiveId]);
+  }, [effectiveId, refreshToken]);
 
   // Activity is fetched separately so switching years does not reload the page.
   useEffect(() => {
@@ -122,24 +146,53 @@ export default function Portfolio() {
       alive = false;
       controller.abort();
     };
-  }, [effectiveId, activityYear]);
+  }, [effectiveId, activityYear, refreshToken]);
 
   const portfolioUrl = `${window.location.origin}/portfolio/${effectiveId || ""}`;
 
-  const earnedBadgeDefs = useMemo<BadgeDef[]>(() => {
-    const s = data?.stats;
-    return BADGE_DEFS.map((b) => ({
-      ...b,
-      earned:
-        (b.id === "solved50" && (s?.totalSolved || 0) >= 50) ||
-        (b.id === "solved100" && (s?.totalSolved || 0) >= 100) ||
-        (b.id === "solved250" && (s?.totalSolved || 0) >= 250) ||
-        (b.id === "solved500" && (s?.totalSolved || 0) >= 500) ||
-        (b.id === "streak30" && (s?.bestStreak || 0) >= 30) ||
-        (b.id === "streak100" && (s?.bestStreak || 0) >= 100) ||
-        (b.id === "platforms5" && (s?.platformsConnected || 0) >= 5),
-    }));
+  // Real badges pulled from each platform's own profile sync (HackerRank
+  // stars, CodeChef/Toph awards, LeetCode badges) — no derived/static list.
+  // Groups are interleaved so the 3-card preview shows a mix of platforms.
+  const sidebarBadges = useMemo<SidebarBadge[]>(() => {
+    const groups = (data?.platforms ?? [])
+      .map((p) =>
+        (p.badges || []).map((b) => ({
+          id: `${p.platform}:${b.id}`,
+          name: b.name,
+          description: b.description || `Earned on ${platformLabel(p.platform)}`,
+          platform: p.platform,
+          icon: b.icon,
+          imageUrl: b.imageUrl,
+          svg: b.svg,
+          tier: b.tier,
+          stars: b.stars,
+          earnedAt: b.earnedAt,
+        }))
+      )
+      .filter((group) => group.length > 0);
+
+    const interleaved: SidebarBadge[] = [];
+    const longest = Math.max(0, ...groups.map((group) => group.length));
+    for (let i = 0; i < longest; i += 1) {
+      for (const group of groups) {
+        if (group[i]) interleaved.push(group[i]);
+      }
+    }
+    return interleaved;
   }, [data]);
+
+  // The Submissions feed follows the highlighted Platforms row (null = all).
+  const selectedPlatformSubmissions = useMemo(
+    () =>
+      selectedPlatform
+        ? submissions.filter((s) => s.platform === selectedPlatform)
+        : submissions,
+    [submissions, selectedPlatform]
+  );
+
+  const handlePlatformSelection = useCallback((platform: string | null) => {
+    setSelectedPlatform(platform);
+  }, []);
 
   const handleExport = async () => {
     if (!exportRef.current || exporting) return;
@@ -237,7 +290,7 @@ export default function Portfolio() {
               platforms={platforms}
               portfolioUrl={portfolioUrl}
               onExport={handleExport}
-              badges={earnedBadgeDefs}
+              badges={sidebarBadges}
             />
             {/* Sync note */}
             <p className="mt-5 text-[11px] leading-relaxed text-text-muted">
@@ -263,7 +316,17 @@ export default function Portfolio() {
               platforms={platforms}
             />
 
-            <PlatformsSection platforms={platforms} histories={histories} />
+            <PlatformsSection
+              platforms={platforms}
+              histories={histories}
+              onSelectionChange={handlePlatformSelection}
+            />
+
+            <SubmissionsSection
+              submissions={selectedPlatformSubmissions}
+              platform={selectedPlatform}
+              loading={submissionsLoading}
+            />
 
             {activity && (
               <ActivitySection

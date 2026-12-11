@@ -42,6 +42,7 @@ export async function getPortfolio(cpfolioId: string) {
         totalSolved: true,
         topics: true,
         topicStats: true,
+        badges: true,
         dayStreak: true,
         bestStreak: true,
         rankLabel: true,
@@ -98,6 +99,7 @@ export async function getPortfolio(cpfolioId: string) {
       profileUrl: p.profileUrl,
       totalSolved: p.totalSolved || 0,
       topics: p.topics || [],
+      badges: Array.isArray(p.badges) ? p.badges : [],
       dayStreak: p.dayStreak || 0,
       bestStreak: p.bestStreak || 0,
       rating: ratingFields ? Number(statsRecord?.[ratingFields.current] ?? 0) : 0,
@@ -272,4 +274,32 @@ export async function getPlatformRatingHistory(userId: string, platform: string)
     ...(h.contestName ? { contestName: h.contestName } : {}),
     ...(h.contestUrl ? { contestUrl: h.contestUrl } : {}),
   }));
+}
+
+/** Hard cap for the submissions feed (10 pages of 20 in the UI). */
+const SUBMISSION_FEED_LIMIT = 200;
+
+export async function getSubmissions(userId: string) {
+  const rows = await prisma.problemSubmission.findMany({
+    where: { userId },
+    orderBy: { submittedAt: "desc" },
+    take: SUBMISSION_FEED_LIMIT,
+    select: {
+      id: true,
+      platform: true,
+      problemName: true,
+      problemUrl: true,
+      verdict: true,
+      language: true,
+      submittedAt: true,
+    },
+  });
+
+  return {
+    submissions: rows.map((row) => ({
+      ...row,
+      submittedAt: row.submittedAt.toISOString(),
+    })),
+    total: rows.length,
+  };
 }

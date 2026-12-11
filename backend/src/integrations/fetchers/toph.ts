@@ -24,11 +24,20 @@ export class TophFetcher extends BaseFetcher {
     const startTime = Date.now();
 
     try {
-      const page = await this.makeRequest<string>({
-        method: "GET",
-        url: `/u/${encodeURIComponent(handle)}`,
-        responseType: "text",
-      }, handle);
+      // Achievements live on a separate page; a failure there must not break
+      // the main profile sync, so only the profile request is required.
+      const [page, achievementsPage] = await Promise.all([
+        this.makeRequest<string>({
+          method: "GET",
+          url: `/u/${encodeURIComponent(handle)}`,
+          responseType: "text",
+        }, handle),
+        this.makeRequest<string>({
+          method: "GET",
+          url: `/u/${encodeURIComponent(handle)}/achievements`,
+          responseType: "text",
+        }, handle),
+      ]);
 
       if (page.error || !page.data) {
         return {
@@ -139,6 +148,10 @@ export class TophFetcher extends BaseFetcher {
           ? "Unrated"
           : "";
 
+      const profileBadges = achievementsPage.data
+        ? extractEarnedAchievements(achievementsPage.data)
+        : [];
+
       return {
         data: {
           totalSolved: solvedMatch ? parseInt(solvedMatch[1], 10) : 0,
@@ -151,6 +164,10 @@ export class TophFetcher extends BaseFetcher {
           topics,
           submissions: this.normalizeSubmissions(dayCount),
           ratingHistory,
+          // Keep the last known achievements if the page was unavailable.
+          ...(achievementsPage.error || !achievementsPage.data
+            ? {}
+            : { badges: profileBadges }),
         },
         error: null,
         retries: page.retries,
@@ -181,8 +198,58 @@ export class TophFetcher extends BaseFetcher {
   }
 }
 
-function createFetchError(handle: string): FetcherError {
-  return {
+const TOPH_BADGE_ICONS: Record<string, string> = {
+  "baby-step": "🐣",
+  "first-submission": "📝",
+  "night-owl": "🦉",
+  "say-cheese": "📸",
+  "tenth-submission": "🔟",
+  "problem-solver": "🧩",
+  "contest-debut": "🚩",
+};
+
+/** Toph's achievements page marks earned cards between the EARNED / LOCKED tabs. */
+function extractEarnedAchievements(
+  html: string
+): NonNullable<FetcherPlatformData["badges"]> {
+  const earnedStart = html.indexOf(">EARNED<");
+  if (earnedStart === -1) return [];
+  const lockedStart = html.indexOf(">LOCKED<", earnedStart);
+  const section = html.slice(earnedStart, lockedStart === -1 ? undefined : lockedStart);
+
+  const badges: NonNullable<FetcherPlatformData["badges"]> = [];
+  for (const card of section.split(/<div class=achievements__card /).slice(1)) {
+    const slug = card.match(/id=achievement-([a-z0-9-]+)/)?.[1];
+    const name = card.match(/achievements__cardtitle>([^<]+)</)?.[1]?.trim();
+    if (!slug || !name) continue;
+
+    const description =
+      card.match(/achievements__carddesc[^>]*>([^<]*)</)?.[1]?.trim() || "";
+    const earnedLabel =
+      card
+        .match(/achievements__cardearnedat[\s\S]*?Earned\s+([^<]+)</)?.[1]
+        ?.trim() || "";
+
+    badges.push({
+      id: `toph-${slug}`,
+      name,
+      description,
+      icon: TOPH_BADGE_ICONS[slug] || "🏅",
+      ...(earnedLabel ? { earnedAt: parseEarnedDate(earnedLabel) } : {}),
+    });
+  }
+  return badges;
+}
+
+/** "Apr 28, 2024" or "before May 23, 2025" → ISO date (or nothing if unparseable). */
+function parseEarnedDate(label: string): string | undefined {
+  const raw = label.replace(/^before\s+/i, "").trim();
+  const parsed = new Date(`${raw} UTC`);
+  if (!Number.isFinite(parsed.getTime())) return undefined;
+  return parsed.toISOString().slice(0, 10);
+}
+
+function createFetchError(handle: string): FetcherError {  return {
     code: "NETWORK_ERROR",
     message: `Fetch failed for ${handle}`,
     platform: "toph",

@@ -33,6 +33,7 @@ CREATE TABLE "platform_connections" (
     "best_streak" INTEGER NOT NULL DEFAULT 0,
     "topics" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "topic_stats" JSONB NOT NULL DEFAULT '[]'::JSONB,
+    "badges" JSONB NOT NULL DEFAULT '[]'::JSONB,
     "last_synced_at" TIMESTAMP(3),
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
@@ -134,6 +135,22 @@ CREATE TABLE "rating_history" (
     CONSTRAINT "rating_history_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "problem_submissions" (
+    "id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "platform" TEXT NOT NULL,
+    "external_id" TEXT NOT NULL,
+    "problem_name" TEXT NOT NULL,
+    "problem_url" TEXT NOT NULL DEFAULT '',
+    "verdict" TEXT NOT NULL DEFAULT '',
+    "language" TEXT NOT NULL DEFAULT '',
+    "submitted_at" TIMESTAMP(3) NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "problem_submissions_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "users_clerk_id_key" ON "users"("clerk_id");
 
@@ -170,6 +187,12 @@ CREATE INDEX "rating_history_user_id_platform_date_idx" ON "rating_history"("use
 -- CreateIndex
 CREATE UNIQUE INDEX "rating_history_user_id_platform_date_key" ON "rating_history"("user_id", "platform", "date");
 
+-- CreateIndex
+CREATE INDEX "problem_submissions_user_id_submitted_at_idx" ON "problem_submissions"("user_id", "submitted_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "problem_submissions_user_id_platform_external_id_key" ON "problem_submissions"("user_id", "platform", "external_id");
+
 -- AddForeignKey
 ALTER TABLE "platform_connections" ADD CONSTRAINT "platform_connections_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -190,4 +213,7 @@ ALTER TABLE "leaderboard_cache" ADD CONSTRAINT "leaderboard_cache_user_id_fkey" 
 
 -- AddForeignKey
 ALTER TABLE "rating_history" ADD CONSTRAINT "rating_history_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "problem_submissions" ADD CONSTRAINT "problem_submissions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

@@ -7,6 +7,12 @@ const SUBMISSION_PAGE_SIZE = 500;
 const MAX_SUBMISSION_PAGES = 200;
 /** Full submission history is expensive; reuse it for a few hours between syncs. */
 const SUBMISSION_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+/** Newest attempts are cheap to re-read and feed the portfolio submissions list. */
+const RECENT_WINDOW_DAYS = 90;
+const ATCODER_PROBLEM_TITLES_URL = "https://kenkoooo.com/atcoder/resources/problems.json";
+const PROBLEM_TITLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+let problemTitleCache: { fetchedAt: number; titles: Map<string, string> } | null = null;
 
 interface AtCoderHistoryEntry {
   IsRated: boolean;
@@ -26,6 +32,7 @@ interface KenkooSubmission {
   problem_id: string;
   contest_id: string;
   result: string;
+  language?: string;
 }
 
 interface KenkooRankResponse {
@@ -114,7 +121,18 @@ export class AtCoderFetcher extends BaseFetcher {
       // Fetched before anything else can fail so a kenkoooo outage never
       // reports a bogus zero streak.
       const dayCount = await this.getSubmissionDayCount(handle);
+      const recent = await this.getRecentSubmissions(handle);
       const { currentStreak, bestStreak } = this.calculateStreak(dayCount);
+
+      const titles = recent.length > 0 ? await this.getProblemTitles(handle) : new Map<string, string>();
+      const recentSubmissions = recent.map((submission) => ({
+        id: String(submission.id),
+        name: titles.get(submission.problem_id) || submission.problem_id,
+        url: `https://atcoder.jp/contests/${submission.contest_id}/tasks/${submission.problem_id}`,
+        verdict: formatAtCoderVerdict(submission.result),
+        language: submission.language || "",
+        submittedAt: new Date(submission.epoch_second * 1000),
+      }));
       const submissions = Object.entries(dayCount)
         .map(([date, count]) => ({ date, count }))
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -157,6 +175,7 @@ export class AtCoderFetcher extends BaseFetcher {
           bestStreak,
           topics: [],
           submissions,
+          recentSubmissions,
           ratingHistory,
         },
         error: null,
@@ -230,6 +249,46 @@ export class AtCoderFetcher extends BaseFetcher {
     return dayCount;
   }
 
+  /** Newest attempts in the recent window, newest first (max 120). */
+  private async getRecentSubmissions(handle: string): Promise<KenkooSubmission[]> {
+    const from = Math.floor(Date.now() / 1000) - RECENT_WINDOW_DAYS * 86400;
+    const res = await this.makeRequest<KenkooSubmission[]>(
+      {
+        method: "GET",
+        url: `${KENKOO_API}/user/submissions?user=${encodeURIComponent(handle)}&from_second=${from}`,
+      },
+      handle
+    );
+    if (res.error || !Array.isArray(res.data)) return [];
+    return res.data.sort((a, b) => b.epoch_second - a.epoch_second).slice(0, 120);
+  }
+
+  /** problem_id → title map; the resource file is ~1.2 MB, so cache it a day. */
+  private async getProblemTitles(handle: string): Promise<Map<string, string>> {
+    if (
+      problemTitleCache &&
+      Date.now() - problemTitleCache.fetchedAt < PROBLEM_TITLE_CACHE_TTL_MS
+    ) {
+      return problemTitleCache.titles;
+    }
+
+    const res = await this.makeRequest<Array<{ id: string; title?: string; name?: string }>>(
+      { method: "GET", url: ATCODER_PROBLEM_TITLES_URL },
+      handle
+    );
+    const titles = new Map<string, string>();
+    for (const problem of res.data || []) {
+      if (!problem.id) continue;
+      titles.set(problem.id, problem.title || problem.name || problem.id);
+    }
+    if (titles.size > 0) {
+      problemTitleCache = { fetchedAt: Date.now(), titles };
+    } else if (problemTitleCache) {
+      return problemTitleCache.titles;
+    }
+    return titles;
+  }
+
   async validateHandle(handle: string): Promise<boolean> {
     try {
       const result = await this.makeRequest<string>(
@@ -246,6 +305,22 @@ export class AtCoderFetcher extends BaseFetcher {
       return false;
     }
   }
+}
+
+const ATCODER_VERDICTS: Record<string, string> = {
+  AC: "Accepted",
+  WA: "Wrong Answer",
+  TLE: "Time Limit Exceeded",
+  MLE: "Memory Limit Exceeded",
+  OLE: "Output Limit Exceeded",
+  RE: "Runtime Error",
+  CE: "Compilation Error",
+  WJ: "Waiting",
+  IE: "Internal Error",
+};
+
+function formatAtCoderVerdict(result: string): string {
+  return ATCODER_VERDICTS[result] || result;
 }
 
 /** AtCoder rank color derived from the current rating. */

@@ -108,6 +108,22 @@ export interface PortfolioActivityPayload {
   };
 }
 
+export interface PortfolioSubmission {
+  id: string;
+  platform: Platform;
+  problemName: string;
+  problemUrl: string;
+  verdict: string;
+  language: string;
+  submittedAt: string;
+}
+
+export interface PortfolioSubmissionsPayload {
+  /** Newest first, already capped by the API (max 200). */
+  submissions: PortfolioSubmission[];
+  total: number;
+}
+
 export interface PortfolioStats {
   totalSolved: number;
   dayStreak: number;
@@ -127,12 +143,26 @@ export interface DifficultySplit {
   hard: number;
 }
 
+export interface PlatformBadge {
+  id: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  imageUrl?: string;
+  /** Sanitized inline SVG artwork (HackerRank medal). */
+  svg?: string;
+  tier?: string;
+  stars?: number;
+  earnedAt?: string;
+}
+
 export interface PortfolioPlatform {
   platform: Platform;
   handle: string;
   profileUrl: string;
   totalSolved: number;
   topics: string[];
+  badges?: PlatformBadge[];
   dayStreak: number;
   bestStreak: number;
   rating: number;

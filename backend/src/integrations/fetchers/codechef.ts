@@ -1,6 +1,9 @@
 import { BaseFetcher } from "./base";
 import { FetcherResult, FetcherPlatformData, FetcherError, PLATFORM_CONFIGS_TYPED } from "../fetcher.types";
 
+/** Each /recent/user page carries ~12 rows; five pages ≈ 60 newest attempts. */
+const RECENT_SUBMISSION_PAGES = 5;
+
 export class CodeChefFetcher extends BaseFetcher {
   constructor() {
     super(PLATFORM_CONFIGS_TYPED.codechef);
@@ -102,6 +105,13 @@ export class CodeChefFetcher extends BaseFetcher {
         console.warn(`[CodeChef] Failed to parse rating history for ${handle}:`, e);
       }
 
+      // Earned badges from the profile sidebar widget (image + tier + goal).
+      const badges = extractBadges(html);
+
+      // Recent per-problem submissions come from the profile's activity
+      // endpoint (the profile page itself only renders a heat map).
+      const recentSubmissions = await this.fetchRecentSubmissions(handle);
+
       return {
         data: {
           totalSolved,
@@ -114,6 +124,8 @@ export class CodeChefFetcher extends BaseFetcher {
           topics: [],
           submissions: [],
           ratingHistory,
+          badges,
+          ...(recentSubmissions ? { recentSubmissions } : {}),
         },
         error: null,
         retries: result.retries,
@@ -141,6 +153,42 @@ export class CodeChefFetcher extends BaseFetcher {
     } catch {
       return false;
     }
+  }
+
+  /** Pulls the newest per-problem attempts; returns null if every page fails. */
+  private async fetchRecentSubmissions(
+    handle: string
+  ): Promise<NonNullable<FetcherPlatformData["recentSubmissions"]> | null> {
+    const pages = await Promise.all(
+      Array.from({ length: RECENT_SUBMISSION_PAGES }, (_, page) =>
+        this.makeRequest<string>(
+          {
+            method: "GET",
+            url: `/recent/user?page=${page}&user_handle=${encodeURIComponent(handle)}`,
+            responseType: "text",
+            headers: {
+              "X-Requested-With": "XMLHttpRequest",
+              Accept: "application/json, text/plain, */*",
+            },
+          },
+          handle
+        )
+      )
+    );
+
+    const successful = pages.filter((page) => !page.error && page.data);
+    if (successful.length === 0) return null;
+
+    const seen = new Set<string>();
+    const submissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
+    for (const page of successful) {
+      for (const submission of extractRecentSubmissions(page.data as string)) {
+        if (seen.has(submission.id)) continue;
+        seen.add(submission.id);
+        submissions.push(submission);
+      }
+    }
+    return submissions.sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
   }
 
   private extractAllRating(
@@ -198,8 +246,120 @@ export class CodeChefFetcher extends BaseFetcher {
   }
 }
 
-function createFetchError(handle: string, message = "Fetch failed"): FetcherError {
-  return {
+/** Badges sidebar widget: `<div class='badge'>` with an image, title and goal. */
+function extractBadges(html: string): NonNullable<FetcherPlatformData["badges"]> {
+  const start = html.indexOf("<h4>Badges</h4>");
+  if (start === -1) return [];
+  const end = html.indexOf("</aside>", start);
+  const section = html.slice(start, end === -1 ? start + 15000 : end);
+
+  const badges: NonNullable<FetcherPlatformData["badges"]> = [];
+  const pattern =
+    /<div class='badge'>[\s\S]*?<img src='([^']+)'[^>]*?alt='([^']*)'[\s\S]*?<p class='badge__title'>([^<]+)<\/p>[\s\S]*?<p class='badge__description'>([\s\S]*?)<\/p>/g;
+
+  for (const match of section.matchAll(pattern)) {
+    const name = decodeEntities(match[3].trim());
+    const description = decodeEntities(
+      match[4].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+    );
+    const tier = name.match(/-\s*(Diamond|Gold|Silver|Bronze)\s+Badge/i)?.[1];
+    badges.push({
+      id: `codechef-${slugify(name)}`,
+      name,
+      description,
+      imageUrl: match[1],
+      ...(tier ? { tier } : {}),
+    });
+  }
+  return badges;
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+}
+
+const CODECHEF_STATUS_LABELS: Record<string, string> = {
+  accepted: "Accepted",
+  "wrong answer": "Wrong Answer",
+  "time limit exceeded": "Time Limit Exceeded",
+  "runtime error": "Runtime Error",
+  "compilation error": "Compilation Error",
+  "partially accepted": "Partially Accepted",
+  "internal error": "Internal Error",
+};
+
+const LANGUAGE_PATTERN =
+  /^(c\+\+|c|cc|gcc|java|python|pypy|go|rust|javascript|typescript|kotlin|swift|ruby|php|perl|haskell|scala|dart|pascal|c#|f#)\b/i;
+
+/**
+ * `/recent/user` returns JSON whose `content` is the profile activity table
+ * (Time | Problem | Result | Lang | Solution). Times are IST.
+ */
+function extractRecentSubmissions(
+  raw: string
+): NonNullable<FetcherPlatformData["recentSubmissions"]> {
+  let content = "";
+  try {
+    content = (JSON.parse(raw) as { content?: string }).content || "";
+  } catch {
+    return [];
+  }
+
+  const submissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
+  for (const row of content.split("<tr").slice(1)) {
+    const time = row.match(
+      /title='(\d{1,2}):(\d{2}) (AM|PM) (\d{2})\/(\d{2})\/(\d{2})'/
+    );
+    const code = row.match(/href='\/problems\/([^']+)'/)?.[1];
+    if (!time || !code) continue;
+
+    const [, rawHour, rawMinute, meridiem, rawDay, rawMonth, rawYear] = time;
+    let hour = parseInt(rawHour, 10);
+    if (meridiem === "PM" && hour !== 12) hour += 12;
+    if (meridiem === "AM" && hour === 12) hour = 0;
+    const timestamp =
+      Date.UTC(
+        2000 + parseInt(rawYear, 10),
+        parseInt(rawMonth, 10) - 1,
+        parseInt(rawDay, 10),
+        hour,
+        parseInt(rawMinute, 10)
+      ) -
+      5.5 * 60 * 60 * 1000;
+
+    const rawStatus = row.match(/<span title='([^']+)'[^>]*><img/)?.[1] || "";
+    const status = decodeEntities(rawStatus).toLowerCase().replace(/\s+/g, " ").trim();
+    const language =
+      [...row.matchAll(/<td[^>]*title='([^']*)'/g)]
+        .map((m) => decodeEntities(m[1]))
+        .find((value) => LANGUAGE_PATTERN.test(value)) || "";
+
+    submissions.push({
+      id: `codechef-${code}-${timestamp}-${status}-${language}`,
+      name: code,
+      url: `https://www.codechef.com/problems/${encodeURIComponent(code)}`,
+      verdict: CODECHEF_STATUS_LABELS[status] || (status ? status.replace(/\b\w/g, (c) => c.toUpperCase()) : ""),
+      language,
+      submittedAt: new Date(timestamp),
+    });
+  }
+  return submissions;
+}
+
+function createFetchError(handle: string, message = "Fetch failed"): FetcherError {  return {
     code: "NETWORK_ERROR",
     message: `${message} for ${handle}`,
     platform: "codechef",
