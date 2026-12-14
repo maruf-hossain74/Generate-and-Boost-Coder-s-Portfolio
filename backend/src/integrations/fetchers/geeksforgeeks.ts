@@ -127,6 +127,11 @@ export class GeeksforGeeksFetcher extends BaseFetcher {
           ? []
           : extractRecentSubmissions(submissionsResult.data);
 
+      const difficulty =
+        submissionsResult.error || !submissionsResult.data
+          ? undefined
+          : extractDifficulty(submissionsResult.data);
+
       return {
         data: {
           totalSolved: stats.total_problems_solved || 0,
@@ -139,6 +144,7 @@ export class GeeksforGeeksFetcher extends BaseFetcher {
           topics: [],
           submissions: [],
           ...(recentSubmissions.length > 0 ? { recentSubmissions } : {}),
+          ...(difficulty ? { difficulty } : {}),
         },
         error: null,
         retries: result.retries,
@@ -178,6 +184,28 @@ function parseIstTimestamp(value: string): Date | null {
   const ms =
     Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) - 5.5 * 60 * 60 * 1000;
   return new Date(ms);
+}
+
+/**
+ * GFG reports solved problems grouped by difficulty bucket (School, Basic,
+ * Easy, Medium, Hard). The portfolio graph only has three buckets, so the
+ * easier tiers are folded into "easy".
+ */
+function extractDifficulty(
+  response: GfGSubmissionsResponse
+): FetcherPlatformData["difficulty"] {
+  const counts: Record<string, number> = {};
+  for (const [bucket, problems] of Object.entries(response.result || {})) {
+    counts[bucket.trim().toLowerCase()] = Object.keys(problems || {}).length;
+  }
+
+  const easy =
+    (counts.school || 0) + (counts.basic || 0) + (counts.easy || 0);
+  const medium = counts.medium || 0;
+  const hard = counts.hard || 0;
+
+  if (easy + medium + hard === 0) return undefined;
+  return { easy, medium, hard };
 }
 
 /** Newest solved problems across the difficulty buckets, max 60. */

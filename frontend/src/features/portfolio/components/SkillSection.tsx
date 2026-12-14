@@ -104,7 +104,8 @@ export function SkillSection({ topicMastery, difficultySplit, platforms }: Skill
             {hasDifficulty && (
               <div>
                 <h3 className="mb-2 text-[13px] font-semibold text-text-muted">
-                  Difficulty split <span className="font-normal">(LeetCode)</span>
+                  Difficulty split{" "}
+                  <span className="font-normal">(LeetCode + GeeksforGeeks)</span>
                 </h3>
                 <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-bg">
                   {DIFFICULTY_META.map((d) => {

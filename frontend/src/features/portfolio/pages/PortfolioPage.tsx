@@ -26,7 +26,6 @@ export default function Portfolio() {
   // Public share link (/portfolio/:cpfolioId) has no app navbar above it.
   const isPublicView = Boolean(routeId);
   const navigate = useNavigate();
-  const exportRef = useRef<HTMLDivElement>(null);
 
   const [data, setData] = useState<PortfolioPayload | null>(null);
   const [histories, setHistories] = useState<PortfolioRatingHistoriesPayload["histories"]>({});
@@ -38,7 +37,6 @@ export default function Portfolio() {
   const [activityLoading, setActivityLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
   /** Bumped after a manual navbar sync so the page re-fetches in place. */
   const [refreshToken, setRefreshToken] = useState(0);
   const hasDataRef = useRef(false);
@@ -202,30 +200,6 @@ export default function Portfolio() {
     setSelectedPlatform(platform);
   }, []);
 
-  const handleExport = async () => {
-    if (!exportRef.current || exporting) return;
-    try {
-      setExporting(true);
-      const { default: jsPDF } = await import("jspdf");
-      const html2canvas = (await import("html2canvas")).default;
-      const canvas = await html2canvas(exportRef.current, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: "#090d14",
-      });
-      const img = canvas.toDataURL("image/png");
-      const pdf = new jsPDF({ orientation: "p", unit: "pt", format: "a4" });
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const imgHeight = (canvas.height * pageWidth) / canvas.width;
-      pdf.addImage(img, "PNG", 0, 0, pageWidth, imgHeight);
-      pdf.save(`cpfolio-${effectiveId || "profile"}.pdf`);
-    } catch (err) {
-      console.error("PDF export failed:", err);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   if (loading || (!routeId && authLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-app-bg text-text-muted">
@@ -286,7 +260,7 @@ export default function Portfolio() {
 
   return (
     <div className="min-h-screen bg-app-bg">
-      <div ref={exportRef} className="flex min-h-screen flex-col">
+      <div className="flex min-h-screen flex-col">
         {/* Body */}
         <div className="mx-auto grid w-full max-w-[1280px] flex-1 grid-cols-1 gap-9 p-5 sm:p-7 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           <div
@@ -300,7 +274,6 @@ export default function Portfolio() {
               user={user}
               platforms={platforms}
               portfolioUrl={portfolioUrl}
-              onExport={handleExport}
               badges={sidebarBadges}
             />
             {/* Sync note */}
@@ -358,12 +331,6 @@ export default function Portfolio() {
           {formatRelativeTime(lastSyncedAt)}
         </footer>
       </div>
-
-      {exporting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-app-bg/80 text-text-primary">
-          Exporting PDF…
-        </div>
-      )}
     </div>
   );
 }

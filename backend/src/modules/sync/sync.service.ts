@@ -68,11 +68,10 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
     const platformRatings: Record<string, number> = {};
 
     const existingDifficulty = (existingStats?.difficultySplit as Record<string, number>) || {};
-    const difficultySplit: Record<string, number> = {
-      easy: existingDifficulty.easy || 0,
-      medium: existingDifficulty.medium || 0,
-      hard: existingDifficulty.hard || 0,
-    };
+    // Difficulty is summed across every platform that reports a split
+    // (LeetCode, GeeksforGeeks), so one platform never overwrites another.
+    const difficultyTotals = { easy: 0, medium: 0, hard: 0 };
+    let hasDifficultyData = false;
 
     const allSubmissions: Array<{
       userId: string;
@@ -139,11 +138,13 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         platformRatings[conn.platform] = current;
       }
 
-      // LeetCode (and future fetchers) may report an Easy/Medium/Hard split
+      // Platforms with a solved-problem difficulty split (LeetCode, GFG).
+      // Totals are additive across platforms.
       if (data.difficulty) {
-        difficultySplit.easy = data.difficulty.easy || 0;
-        difficultySplit.medium = data.difficulty.medium || 0;
-        difficultySplit.hard = data.difficulty.hard || 0;
+        difficultyTotals.easy += data.difficulty.easy || 0;
+        difficultyTotals.medium += data.difficulty.medium || 0;
+        difficultyTotals.hard += data.difficulty.hard || 0;
+        hasDifficultyData = true;
       }
 
       currentStreak = Math.max(currentStreak, data.dayStreak || 0);
@@ -405,6 +406,16 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
       : 0;
     const earnedPoints = 0.5 * avgRating + 0.25 * totalSolved + 0.25 * maxStreak;
+
+    // Keep the previously stored split when every platform that reports one
+    // failed this run, so a partial sync cannot zero the graph.
+    const difficultySplit = hasDifficultyData
+      ? difficultyTotals
+      : {
+          easy: existingDifficulty.easy || 0,
+          medium: existingDifficulty.medium || 0,
+          hard: existingDifficulty.hard || 0,
+        };
 
     const hasDifficulty = difficultySplit.easy + difficultySplit.medium + difficultySplit.hard > 0;
 

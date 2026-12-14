@@ -12,6 +12,8 @@ const Portfolio = lazy(() => import("@/features/portfolio/pages/PortfolioPage"))
 const LeaderboardPage = lazy(() => import("@/features/leaderboard/pages/LeaderboardPage"));
 const ContestsPage = lazy(() => import("@/features/contests/pages/ContestsPage"));
 const PlatformsPage = lazy(() => import("@/features/platforms/pages/PlatformsPage"));
+const ProjectsPage = lazy(() => import("@/features/projects/pages/ProjectsPage"));
+const BoostPortfolioPage = lazy(() => import("@/features/boost/pages/BoostPortfolioPage"));
 const SettingsPage = lazy(() => import("@/features/settings/pages/SettingsPage"));
 const PricingPage = lazy(() => import("@/features/marketing/pages/PricingPage"));
 const BlogPage = lazy(() => import("@/features/marketing/pages/BlogPage"));
@@ -68,9 +70,11 @@ export default function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/portfolio" element={<Portfolio />} />
+          <Route path="/boost" element={<BoostPortfolioPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/contests" element={<ContestsPage />} />
           <Route path="/platforms" element={<PlatformsPage />} />
+          <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

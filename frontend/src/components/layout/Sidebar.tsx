@@ -10,6 +10,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  FolderGit2,
+  Rocket,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -27,9 +29,11 @@ interface NavItem {
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/portfolio", label: "My Portfolio", icon: User },
+  { to: "/boost", label: "Boost portfolio", icon: Rocket },
   { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { to: "/contests", label: "Contests", icon: Calendar, badge: true },
   { to: "/platforms", label: "Platforms", icon: Link },
+  { to: "/projects", label: "Projects", icon: FolderGit2 },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

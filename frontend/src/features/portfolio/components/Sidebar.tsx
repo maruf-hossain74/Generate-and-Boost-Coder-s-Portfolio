@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, FileDown, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import type { PortfolioPlatform, UserPublic } from "@/lib/api/types";
 import { initialsOf, platformColor, platformLabel } from "@/features/portfolio/lib/meta";
+import { SharePortfolioButton } from "@/components/ui/SharePortfolioButton";
 
 export interface SidebarBadge {
   id: string;
@@ -22,7 +23,6 @@ interface SidebarProps {
   user: UserPublic;
   platforms: PortfolioPlatform[];
   portfolioUrl: string;
-  onExport: () => void;
   badges: SidebarBadge[];
 }
 
@@ -163,28 +163,11 @@ function BadgeCard({ badge }: { badge: SidebarBadge }) {
   );
 }
 
-export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: SidebarProps) {
-  const [copied, setCopied] = useState(false);
+export function Sidebar({ user, platforms, portfolioUrl, badges }: SidebarProps) {
   const [showAllBadges, setShowAllBadges] = useState(false);
 
   // A single 3-column grid: one row by default, all rows once expanded.
   const visibleBadges = showAllBadges ? badges : badges.slice(0, BADGE_PREVIEW);
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(portfolioUrl);
-    } catch {
-      // Fallback for non-secure contexts
-      const el = document.createElement("textarea");
-      el.value = portfolioUrl;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <aside className="flex flex-col gap-5">
@@ -227,24 +210,7 @@ export function Sidebar({ user, platforms, portfolioUrl, onExport, badges }: Sid
       </div>
 
       {/* Actions */}
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={copyLink}
-          className="flex items-center justify-center gap-2 rounded-[9px] border border-border bg-card-bg px-3.5 py-[9px] text-[13px] font-semibold text-text-primary transition-[filter] hover:brightness-110"
-        >
-          {copied ? <Check size={14} className="text-accent-green" /> : <Copy size={14} />}
-          {copied ? "Copied!" : "Copy link"}
-        </button>
-        <button
-          type="button"
-          onClick={onExport}
-          className="flex items-center justify-center gap-2 rounded-[9px] border border-accent-cyan bg-accent-cyan px-3.5 py-[9px] text-[13px] font-semibold text-[#04141a] transition-[filter] hover:brightness-110"
-        >
-          <FileDown size={14} />
-          Export PDF
-        </button>
-      </div>
+      <SharePortfolioButton portfolioUrl={portfolioUrl} menuAlign="left" className="w-full" />
 
       {/* Linked profiles */}
       <div>

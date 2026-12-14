@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from "react";
-import { Copy, Check, Facebook, Twitter, Linkedin, Send, Mail, MessageCircle, Share2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/providers/AuthContext";
 import api from "@/lib/api/client";
 import type { DashboardPayload, PortfolioActivityPayload } from "@/lib/api/types";
 import { ActivitySection } from "@/features/portfolio/components/ActivitySection";
+import { SharePortfolioButton } from "@/components/ui/SharePortfolioButton";
 
 const PLATFORM_LABELS: Record<string, string> = {
   leetcode: "LeetCode",
@@ -25,20 +25,6 @@ export default function Dashboard() {
   const [activityLoading, setActivityLoading] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const shareRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!shareOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (shareRef.current && !shareRef.current.contains(e.target as Node)) {
-        setShareOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [shareOpen]);
 
   // A manual navbar sync should refresh the open dashboard in place.
   useEffect(() => {
@@ -101,53 +87,6 @@ export default function Dashboard() {
     ? `${window.location.origin}/portfolio/${user.cpfolioId}`
     : "";
 
-  const handleCopyLink = async () => {
-    if (!portfolioUrl) return;
-    try {
-      await navigator.clipboard.writeText(portfolioUrl);
-    } catch {
-      /* ignore */
-    }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
-  };
-
-  const shareText = "Check out my coding portfolio on CPFolio!";
-  const shareLinks = portfolioUrl
-    ? [
-        {
-          label: "Facebook",
-          icon: Facebook,
-          href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(portfolioUrl)}`,
-        },
-        {
-          label: "X (Twitter)",
-          icon: Twitter,
-          href: `https://twitter.com/intent/tweet?url=${encodeURIComponent(portfolioUrl)}&text=${encodeURIComponent(shareText)}`,
-        },
-        {
-          label: "LinkedIn",
-          icon: Linkedin,
-          href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(portfolioUrl)}`,
-        },
-        {
-          label: "WhatsApp",
-          icon: MessageCircle,
-          href: `https://wa.me/?text=${encodeURIComponent(`${shareText} ${portfolioUrl}`)}`,
-        },
-        {
-          label: "Telegram",
-          icon: Send,
-          href: `https://t.me/share/url?url=${encodeURIComponent(portfolioUrl)}&text=${encodeURIComponent(shareText)}`,
-        },
-        {
-          label: "Email",
-          icon: Mail,
-          href: `mailto:?subject=${encodeURIComponent("My CPFolio Portfolio")}&body=${encodeURIComponent(`${shareText} ${portfolioUrl}`)}`,
-        },
-      ]
-    : [];
-
   const metricCards = [
     {
       label: "TOTAL SOLVED",
@@ -194,56 +133,7 @@ export default function Dashboard() {
         <h1 className="text-2xl font-bold text-body-text">
           {greeting}, {user?.displayName || "Coder"}
         </h1>
-        {portfolioUrl && (
-          <div className="relative" ref={shareRef}>
-            <button
-              onClick={() => setShareOpen((open) => !open)}
-              aria-haspopup="menu"
-              aria-expanded={shareOpen}
-              className="bg-accent-cyan/10 text-accent-cyan px-4 py-2 rounded-lg text-sm font-bold border border-accent-cyan/20 hover:bg-accent-cyan/20 transition flex items-center gap-2"
-            >
-              <Share2 className="w-4 h-4" />
-              Share Portfolio
-            </button>
-
-            {shareOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-56 rounded-xl border border-border-strong bg-panel-bg shadow-2xl z-50 overflow-hidden"
-              >
-                <button
-                  onClick={handleCopyLink}
-                  role="menuitem"
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left text-body-text hover:bg-subtle transition-colors"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-accent-green" />
-                  ) : (
-                    <Copy className="w-4 h-4 text-text-muted" />
-                  )}
-                  <span>{copied ? "Link copied!" : "Copy link"}</span>
-                </button>
-
-                <div className="h-px bg-border-dim" />
-
-                {shareLinks.map(({ label, icon: Icon, href }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    role="menuitem"
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-body-text hover:bg-subtle transition-colors"
-                    onClick={() => setShareOpen(false)}
-                  >
-                    <Icon className="w-4 h-4 text-text-muted" />
-                    <span>{label}</span>
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {portfolioUrl && <SharePortfolioButton portfolioUrl={portfolioUrl} />}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
