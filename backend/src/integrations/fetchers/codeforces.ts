@@ -171,8 +171,9 @@ export class CodeforcesFetcher extends BaseFetcher {
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count);
 
-      // Newest attempts for the portfolio "Submissions" feed.
+      // Newest accepted solves for the portfolio "Submissions" feed.
       const recentSubmissions = [...submissions]
+        .filter((sub) => sub.verdict === "OK")
         .sort((a, b) => b.creationTimeSeconds - a.creationTimeSeconds)
         .slice(0, 120)
         .map((sub) => ({

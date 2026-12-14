@@ -7,6 +7,9 @@ import type { Platform } from "@cpfolio/contracts/models";
 
 const TABS = ["Basic Info", "Profile Details", "Platforms", "Account"];
 
+/** Bio is capped in the UI and in the API contract (max 200). */
+const BIO_MAX_LENGTH = 200;
+
 interface PlatformOption {
   value: Platform;
   label: string;
@@ -79,7 +82,9 @@ export default function SettingsPage() {
     if (!user) return;
     setBasic({
       displayName: user.displayName || "",
-      bio: user.bio || "",
+      // Older profiles could exceed the 200-character limit; clamp so the
+      // counter and the textarea agree before the user saves.
+      bio: (user.bio || "").slice(0, BIO_MAX_LENGTH),
       avatar: user.avatar || "",
     });
     setCpfolioId(user.cpfolioId || "");
@@ -227,12 +232,26 @@ export default function SettingsPage() {
               </div>
               <div>
                 <label className="text-sm text-text-muted block mb-1">Bio</label>
-                <textarea
-                  value={basic.bio}
-                  onChange={(e) => setBasic({ ...basic, bio: e.target.value })}
-                  rows={3}
-                  className="w-full bg-input-bg border border-gray-700 p-2.5 rounded text-sm focus:outline-none focus:border-accent-cyan resize-none"
-                />
+                <div className="relative">
+                  <textarea
+                    value={basic.bio}
+                    onChange={(e) =>
+                      setBasic({ ...basic, bio: e.target.value.slice(0, BIO_MAX_LENGTH) })
+                    }
+                    maxLength={BIO_MAX_LENGTH}
+                    rows={3}
+                    className="w-full bg-input-bg border border-gray-700 p-2.5 pb-6 rounded text-sm focus:outline-none focus:border-accent-cyan resize-none"
+                  />
+                  <span
+                    className={`pointer-events-none absolute bottom-1.5 right-2 font-mono text-[11px] ${
+                      basic.bio.length >= BIO_MAX_LENGTH
+                        ? "text-amber-400"
+                        : "text-text-muted"
+                    }`}
+                  >
+                    {basic.bio.length}/{BIO_MAX_LENGTH}
+                  </span>
+                </div>
               </div>
               <div>
                 <label className="text-sm text-text-muted block mb-1">Avatar URL</label>

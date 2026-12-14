@@ -9,7 +9,6 @@ const PLATFORM_RATING_FIELDS = {
   codechef: { current: "currentCcRating", max: "maxCcRating" },
   hackerrank: { current: "currentHrRating", max: "maxHrRating" },
   atcoder: { current: "currentAtRating", max: "maxAtRating" },
-  geeksforgeeks: { current: "currentGfgRating", max: "maxGfgRating" },
   toph: { current: "currentTophRating", max: "maxTophRating" },
 } as const;
 
@@ -21,6 +20,12 @@ type PlatformKey = keyof typeof PLATFORM_RATING_FIELDS;
  * corrected; every other platform is merged incrementally.
  */
 const COMPLETE_HISTORY_PLATFORMS = new Set<string>(["codeforces", "atcoder"]);
+
+/**
+ * The Submissions feed lists solved problems only. Fetchers already filter,
+ * but the allowlist keeps a future/odd source from leaking failed attempts.
+ */
+const FEED_ACCEPTED_VERDICTS = new Set(["accepted", "solved", "passed", "ok", "ac"]);
 
 export async function syncUser(userId: string): Promise<SyncUserResult> {
   const startTime = Date.now();
@@ -43,7 +48,16 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       };
     }
 
-    let totalSolved = 0;
+    // Total solved is the sum of each connected platform's stored solved count,
+    // so it always matches the platform table even when a fetcher fails and its
+    // row keeps the previous value.
+    const solvedByPlatform = new Map(
+      connections
+        // GitHub counts public repositories, not solved problems.
+        .filter((conn) => conn.platform !== "github")
+        .map((conn) => [conn.platform, conn.totalSolved || 0])
+    );
+
     let maxStreak = 0;
     let currentStreak = 0;
 
@@ -132,7 +146,6 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         difficultySplit.hard = data.difficulty.hard || 0;
       }
 
-      totalSolved += data.totalSolved || 0;
       currentStreak = Math.max(currentStreak, data.dayStreak || 0);
       maxStreak = Math.max(maxStreak, data.bestStreak || 0);
 
@@ -168,9 +181,11 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         }
       }
 
-      // Collect newest per-problem attempts for the submissions feed
+      // Collect newest accepted solves for the submissions feed
       if (data.recentSubmissions && data.recentSubmissions.length > 0) {
         for (const sub of data.recentSubmissions) {
+          const verdict = (sub.verdict || "").trim().toLowerCase();
+          if (verdict && !FEED_ACCEPTED_VERDICTS.has(verdict)) continue;
           recentSubmissions.push({
             userId,
             platform: conn.platform,
@@ -188,6 +203,9 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       const badgeJson = data.badges
         ? (JSON.parse(JSON.stringify(data.badges)) as Prisma.InputJsonValue)
         : undefined;
+      const certificationJson = data.certifications
+        ? (JSON.parse(JSON.stringify(data.certifications)) as Prisma.InputJsonValue)
+        : undefined;
       await prisma.platformConnection.update({
         where: { id: conn.id },
         data: {
@@ -195,6 +213,7 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
           topics: (data.topics || []).slice(0, 20).map(t => t.name),
           topicStats: (data.topics || []).slice(0, 20),
           ...(badgeJson ? { badges: badgeJson } : {}),
+          ...(certificationJson ? { certifications: certificationJson } : {}),
           dayStreak: data.dayStreak || 0,
           bestStreak: data.bestStreak || 0,
           lastSyncedAt: new Date(),
@@ -205,18 +224,15 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
         },
       });
 
-      // Current-day rating point, only for platforms without a contest history.
-      // Anchored to UTC midnight so repeated syncs stay idempotent.
-      if (data.rating > 0 && (data.ratingHistory?.length ?? 0) === 0) {
-        const now = new Date();
-        ratingHistoryEntries.push({
-          userId,
-          platform: conn.platform,
-          date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
-          rating: data.rating,
-        });
+      // No synthetic "current-day" rating points: platforms without a contest
+      // history (GFG's coding score, GitHub's repo count) are not ratings and
+      // must stay out of the rating graph.
+      if (conn.platform !== "github") {
+        solvedByPlatform.set(conn.platform, data.totalSolved || 0);
       }
     }
+
+    const totalSolved = [...solvedByPlatform.values()].reduce((sum, n) => sum + n, 0);
 
     // Batch insert submissions using createMany with skipDuplicates
     if (allSubmissions.length > 0) {
@@ -365,57 +381,20 @@ export async function syncUser(userId: string): Promise<SyncUserResult> {
       }
     }
 
-    // Persist the newest per-problem attempts, then trim each platform to a
-    // small window (the portfolio feed never shows more than 200 rows).
+    // Replace each platform's feed rows with the fresh fetch. Every source caps
+    // its list (≤120) and a replace lets renamed problems and normalised
+    // verdicts land without one UPDATE per row over the pooled Neon connection.
     if (recentSubmissions.length > 0) {
-      try {
-        await prisma.problemSubmission.createMany({
-          data: recentSubmissions,
-          skipDuplicates: true,
-        });
-      } catch (e) {
-        console.error("[Sync] Failed to batch insert problem submissions:", e);
-        for (const sub of recentSubmissions) {
-          try {
-            await prisma.problemSubmission.upsert({
-              where: {
-                userId_platform_externalId: {
-                  userId: sub.userId,
-                  platform: sub.platform,
-                  externalId: sub.externalId,
-                },
-              },
-              update: {
-                problemName: sub.problemName,
-                problemUrl: sub.problemUrl,
-                verdict: sub.verdict,
-                language: sub.language,
-                submittedAt: sub.submittedAt,
-              },
-              create: sub,
-            });
-          } catch (upsertError) {
-            console.error("[Sync] Failed to upsert problem submission:", upsertError);
-          }
-        }
-      }
-
       const platforms = new Set(recentSubmissions.map((sub) => sub.platform));
       for (const platform of platforms) {
+        const rows = recentSubmissions.filter((sub) => sub.platform === platform);
         try {
-          const stale = await prisma.problemSubmission.findMany({
-            where: { userId, platform },
-            orderBy: { submittedAt: "desc" },
-            skip: 120,
-            select: { id: true },
-          });
-          if (stale.length > 0) {
-            await prisma.problemSubmission.deleteMany({
-              where: { id: { in: stale.map((row) => row.id) } },
-            });
-          }
-        } catch (pruneError) {
-          console.error("[Sync] Failed to prune problem submissions:", pruneError);
+          await prisma.$transaction([
+            prisma.problemSubmission.deleteMany({ where: { userId, platform } }),
+            prisma.problemSubmission.createMany({ data: rows }),
+          ]);
+        } catch (refreshError) {
+          console.error(`[Sync] Failed to refresh ${platform} problem submissions:`, refreshError);
         }
       }
     }

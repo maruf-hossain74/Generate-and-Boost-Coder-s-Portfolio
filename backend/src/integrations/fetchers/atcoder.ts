@@ -260,7 +260,11 @@ export class AtCoderFetcher extends BaseFetcher {
       handle
     );
     if (res.error || !Array.isArray(res.data)) return [];
-    return res.data.sort((a, b) => b.epoch_second - a.epoch_second).slice(0, 120);
+    // The feed only lists solved problems: keep AC attempts before capping.
+    return res.data
+      .filter((submission) => submission.result === "AC")
+      .sort((a, b) => b.epoch_second - a.epoch_second)
+      .slice(0, 120);
   }
 
   /** problem_id → title map; the resource file is ~1.2 MB, so cache it a day. */

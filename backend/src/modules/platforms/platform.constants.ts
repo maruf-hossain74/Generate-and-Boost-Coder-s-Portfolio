@@ -7,7 +7,6 @@ export const PLATFORM_RATING_FIELDS = {
   codechef: { current: "currentCcRating", max: "maxCcRating" },
   hackerrank: { current: "currentHrRating", max: "maxHrRating" },
   atcoder: { current: "currentAtRating", max: "maxAtRating" },
-  geeksforgeeks: { current: "currentGfgRating", max: "maxGfgRating" },
   toph: { current: "currentTophRating", max: "maxTophRating" },
 } as const;
 

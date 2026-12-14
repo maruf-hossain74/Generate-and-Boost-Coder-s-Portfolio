@@ -32,3 +32,6 @@ Instructions.md
 
 # Prisma generated client
 backend/node_modules/.prisma/
+
+# others
+a.cpp

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "@/lib/api/client";
 import type {
+  PlatformCertification,
   PortfolioActivityPayload,
   PortfolioPayload,
   PortfolioRatingHistoriesPayload,
@@ -12,6 +13,7 @@ import { SkillSection } from "@/features/portfolio/components/SkillSection";
 import { PlatformsSection } from "@/features/portfolio/components/PlatformsSection";
 import { SubmissionsSection } from "@/features/portfolio/components/SubmissionsSection";
 import { ActivitySection } from "@/features/portfolio/components/ActivitySection";
+import { CertificationsSection } from "@/features/portfolio/components/CertificationsSection";
 import { Sidebar, type SidebarBadge } from "@/features/portfolio/components/Sidebar";
 import { formatRelativeTime } from "@/features/portfolio/lib/format";
 import { platformLabel } from "@/features/portfolio/lib/meta";
@@ -32,7 +34,7 @@ export default function Portfolio() {
   const [submissionsLoading, setSubmissionsLoading] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [activity, setActivity] = useState<PortfolioActivityPayload | null>(null);
-  const [activityYear, setActivityYear] = useState<number | null>(null);
+  const [activityYear, setActivityYear] = useState<number | null>(2026);
   const [activityLoading, setActivityLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function Portfolio() {
     if (lastPortfolioRef.current !== effectiveId) {
       lastPortfolioRef.current = effectiveId;
       hasDataRef.current = false;
-      setActivityYear(null);
+      setActivityYear(2026);
       setActivity(null);
       setSubmissions([]);
       setSelectedPlatform(null);
@@ -181,6 +183,12 @@ export default function Portfolio() {
     return interleaved;
   }, [data]);
 
+  // Verified certificates live on each platform row (HackerRank today).
+  const certifications = useMemo<PlatformCertification[]>(
+    () => (data?.platforms ?? []).flatMap((p) => p.certifications ?? []),
+    [data]
+  );
+
   // The Submissions feed follows the highlighted Platforms row (null = all).
   const selectedPlatformSubmissions = useMemo(
     () =>
@@ -267,6 +275,9 @@ export default function Portfolio() {
   }
 
   const { user, stats, platforms, topicMastery } = data;
+  // GitHub is linked for project showcase only — it is not a solved-problem
+  // platform, so it stays out of the Platforms table and solved bars.
+  const solvedPlatforms = platforms.filter((p) => p.platform !== "github");
   const lastSyncedAt = platforms
     .map((p) => p.lastSyncedAt)
     .filter(Boolean)
@@ -313,11 +324,11 @@ export default function Portfolio() {
             <SkillSection
               topicMastery={topicMastery}
               difficultySplit={stats.difficultySplit}
-              platforms={platforms}
+              platforms={solvedPlatforms}
             />
 
             <PlatformsSection
-              platforms={platforms}
+              platforms={solvedPlatforms}
               histories={histories}
               onSelectionChange={handlePlatformSelection}
             />
@@ -335,6 +346,8 @@ export default function Portfolio() {
                 onYearChange={setActivityYear}
               />
             )}
+
+            <CertificationsSection certifications={certifications} />
           </div>
         </div>
 

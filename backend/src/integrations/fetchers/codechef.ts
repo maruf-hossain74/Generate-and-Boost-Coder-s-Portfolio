@@ -1,8 +1,18 @@
 import { BaseFetcher } from "./base";
 import { FetcherResult, FetcherPlatformData, FetcherError, PLATFORM_CONFIGS_TYPED } from "../fetcher.types";
 
-/** Each /recent/user page carries ~12 rows; five pages ≈ 60 newest attempts. */
-const RECENT_SUBMISSION_PAGES = 5;
+/** Each /recent/user page carries ~12 rows; ten pages ≈ 110 newest attempts. */
+const RECENT_SUBMISSION_PAGES = 10;
+/** Problem names are immutable, so resolved titles are cached for a month. */
+const TITLE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Codes the problem API does not know are retried once a day. */
+const TITLE_MISS_TTL_MS = 24 * 60 * 60 * 1000;
+/** Bounds the cold-start cost; resolved titles are cached for 30 days. */
+const MAX_TITLE_LOOKUPS_PER_FETCH = 120;
+/** Titles are small GETs; a few in flight keeps the first sync fast. */
+const TITLE_LOOKUP_CONCURRENCY = 4;
+
+const problemTitleCache = new Map<string, { name: string; fetchedAt: number }>();
 
 export class CodeChefFetcher extends BaseFetcher {
   constructor() {
@@ -155,7 +165,7 @@ export class CodeChefFetcher extends BaseFetcher {
     }
   }
 
-  /** Pulls the newest per-problem attempts; returns null if every page fails. */
+  /** Pulls the newest accepted solves; returns null if every page fails. */
   private async fetchRecentSubmissions(
     handle: string
   ): Promise<NonNullable<FetcherPlatformData["recentSubmissions"]> | null> {
@@ -188,7 +198,74 @@ export class CodeChefFetcher extends BaseFetcher {
         submissions.push(submission);
       }
     }
-    return submissions.sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+    submissions.sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
+
+    await this.resolveProblemTitles(submissions);
+    return submissions;
+  }
+
+  /** `problem_name` from CodeChef's problem API, or "" when unavailable. */
+  private async fetchProblemTitle(code: string): Promise<string> {
+    try {
+      const response = await this.client.get<{ problem_name?: string }>(
+        `/api/contests/PRACTICE/problems/${encodeURIComponent(code)}`,
+        {
+          headers: { Accept: "application/json" },
+          timeout: 10_000,
+          validateStatus: () => true,
+        }
+      );
+      if (response.status !== 200) return "";
+      return response.data?.problem_name?.trim() || "";
+    } catch {
+      return "";
+    }
+  }
+
+  /**
+   * The activity table only carries problem codes; names come from the problem
+   * API and are cached for 30 days. Lookups go straight through the shared
+   * client (bypassing the platform budget, which the ten activity pages need)
+   * and are batched a few at a time so a cold cache stays quick.
+   */
+  private async resolveProblemTitles(
+    submissions: NonNullable<FetcherPlatformData["recentSubmissions"]>
+  ): Promise<void> {
+    const codes = [
+      ...new Set(
+        submissions
+          .map((submission) => problemCodeFromUrl(submission.url))
+          .filter((code): code is string => !!code)
+      ),
+    ];
+
+    const now = Date.now();
+    const pending = codes
+      .filter((code) => {
+        const cached = problemTitleCache.get(code);
+        if (!cached) return true;
+        return now - cached.fetchedAt > (cached.name ? TITLE_CACHE_TTL_MS : TITLE_MISS_TTL_MS);
+      })
+      .slice(0, MAX_TITLE_LOOKUPS_PER_FETCH);
+
+    await Promise.all(
+      Array.from({ length: Math.ceil(pending.length / TITLE_LOOKUP_CONCURRENCY) }, (_, batch) =>
+        Promise.all(
+          pending
+            .slice(batch * TITLE_LOOKUP_CONCURRENCY, (batch + 1) * TITLE_LOOKUP_CONCURRENCY)
+            .map(async (code) => {
+              const name = await this.fetchProblemTitle(code);
+              problemTitleCache.set(code, { name, fetchedAt: Date.now() });
+            })
+        )
+      )
+    );
+
+    for (const submission of submissions) {
+      const code = problemCodeFromUrl(submission.url);
+      const cached = code ? problemTitleCache.get(code) : null;
+      if (cached?.name) submission.name = cached.name;
+    }
   }
 
   private extractAllRating(
@@ -306,7 +383,9 @@ const LANGUAGE_PATTERN =
 
 /**
  * `/recent/user` returns JSON whose `content` is the profile activity table
- * (Time | Problem | Result | Lang | Solution). Times are IST.
+ * (Time | Problem | Result | Lang | Solution). Only accepted rows are kept.
+ * Times are IST: absolute (`11:33 PM 08/09/26`) or relative (`11 hours ago`)
+ * for the newest day.
  */
 function extractRecentSubmissions(
   raw: string
@@ -318,15 +397,46 @@ function extractRecentSubmissions(
     return [];
   }
 
+  const now = Date.now();
   const submissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
   for (const row of content.split("<tr").slice(1)) {
-    const time = row.match(
-      /title='(\d{1,2}):(\d{2}) (AM|PM) (\d{2})\/(\d{2})\/(\d{2})'/
-    );
     const code = row.match(/href='\/problems\/([^']+)'/)?.[1];
-    if (!time || !code) continue;
+    if (!code) continue;
 
-    const [, rawHour, rawMinute, meridiem, rawDay, rawMonth, rawYear] = time;
+    const rawStatus = row.match(/<span title='([^']+)'[^>]*><img/)?.[1] || "";
+    const status = decodeEntities(rawStatus).toLowerCase().replace(/\s+/g, " ").trim();
+    if (status !== "accepted") continue;
+
+    const timeLabel = decodeEntities(
+      row.match(/<td\s+title='([^']+)'/)?.[1] || ""
+    ).trim();
+    const submittedAt = parseActivityTime(timeLabel, now);
+    if (!submittedAt) continue;
+
+    const language =
+      [...row.matchAll(/<td[^>]*title='([^']*)'/g)]
+        .map((m) => decodeEntities(m[1]))
+        .find((value) => LANGUAGE_PATTERN.test(value)) || "";
+
+    submissions.push({
+      // The table exposes no stable submission id and relative labels shift on
+      // every sync, so the key is one accepted solve per problem/day/language.
+      id: `codechef-${code}-${istDayKey(submittedAt.getTime())}-${language}`,
+      name: code,
+      url: `https://www.codechef.com/problems/${encodeURIComponent(code)}`,
+      verdict: CODECHEF_STATUS_LABELS[status] || "Accepted",
+      language,
+      submittedAt,
+    });
+  }
+  return submissions;
+}
+
+/** Parses both the absolute IST label and the relative labels used for <24h. */
+function parseActivityTime(label: string, now: number): Date | null {
+  const absolute = label.match(/^(\d{1,2}):(\d{2}) (AM|PM) (\d{2})\/(\d{2})\/(\d{2})$/);
+  if (absolute) {
+    const [, rawHour, rawMinute, meridiem, rawDay, rawMonth, rawYear] = absolute;
     let hour = parseInt(rawHour, 10);
     if (meridiem === "PM" && hour !== 12) hour += 12;
     if (meridiem === "AM" && hour === 12) hour = 0;
@@ -339,24 +449,40 @@ function extractRecentSubmissions(
         parseInt(rawMinute, 10)
       ) -
       5.5 * 60 * 60 * 1000;
-
-    const rawStatus = row.match(/<span title='([^']+)'[^>]*><img/)?.[1] || "";
-    const status = decodeEntities(rawStatus).toLowerCase().replace(/\s+/g, " ").trim();
-    const language =
-      [...row.matchAll(/<td[^>]*title='([^']*)'/g)]
-        .map((m) => decodeEntities(m[1]))
-        .find((value) => LANGUAGE_PATTERN.test(value)) || "";
-
-    submissions.push({
-      id: `codechef-${code}-${timestamp}-${status}-${language}`,
-      name: code,
-      url: `https://www.codechef.com/problems/${encodeURIComponent(code)}`,
-      verdict: CODECHEF_STATUS_LABELS[status] || (status ? status.replace(/\b\w/g, (c) => c.toUpperCase()) : ""),
-      language,
-      submittedAt: new Date(timestamp),
-    });
+    return new Date(timestamp);
   }
-  return submissions;
+
+  if (/^just now$/i.test(label)) return new Date(now);
+
+  const relative = label.match(/^(\d+)\s+(second|minute|hour|day|week)s?\s+ago$/i);
+  if (relative) {
+    const unitMs: Record<string, number> = {
+      second: 1000,
+      minute: 60_000,
+      hour: 3_600_000,
+      day: 86_400_000,
+      week: 604_800_000,
+    };
+    const unit = unitMs[relative[2].toLowerCase()];
+    if (!unit) return null;
+    return new Date(now - parseInt(relative[1], 10) * unit);
+  }
+
+  if (/^yesterday$/i.test(label)) return new Date(now - 86_400_000);
+  return null;
+}
+
+/** India Standard Time calendar day (`YYYYMMDD`) used for the stable key. */
+function istDayKey(ms: number): string {
+  return new Date(ms + 5.5 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10)
+    .replace(/-/g, "");
+}
+
+function problemCodeFromUrl(url: string): string | null {
+  const code = url.split("/problems/")[1];
+  return code ? decodeURIComponent(code) : null;
 }
 
 function createFetchError(handle: string, message = "Fetch failed"): FetcherError {  return {

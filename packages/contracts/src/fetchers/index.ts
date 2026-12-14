@@ -66,6 +66,21 @@ export const FetcherPlatformDataSchema = z.object({
       })
     )
     .optional(),
+  // Verified certificates shown on the platform profile (HackerRank today).
+  certifications: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        url: z.string(),
+        imageUrl: z.string().optional(),
+        issuer: z.string().optional(),
+        // "skill" | "role" — the ribbon printed on the certificate.
+        tier: z.string().optional(),
+        verified: z.boolean().optional(),
+      })
+    )
+    .optional(),
   // Newest per-problem submissions (not the daily heatmap counts).
   recentSubmissions: z
     .array(

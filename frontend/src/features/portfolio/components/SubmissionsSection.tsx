@@ -20,7 +20,13 @@ const MAX_PAGES = 10;
 
 function isAccepted(verdict: string): boolean {
   const value = verdict.trim().toLowerCase();
-  return value === "accepted" || value === "ac" || value === "ok";
+  return (
+    value === "accepted" ||
+    value === "solved" ||
+    value === "passed" ||
+    value === "ac" ||
+    value === "ok"
+  );
 }
 
 function verdictClasses(verdict: string): string {
@@ -102,8 +108,8 @@ export function SubmissionsSection({ submissions, platform, loading }: Submissio
         </h2>
         <p className="text-[13px] text-text-muted">
           {platform
-            ? `latest problems submitted on ${platformLabel(platform)}`
-            : "latest problems submitted across platforms"}
+            ? `latest problems solved on ${platformLabel(platform)}`
+            : "latest problems solved across platforms"}
         </p>
       </div>
 
@@ -115,8 +121,8 @@ export function SubmissionsSection({ submissions, platform, loading }: Submissio
         {capped.length === 0 ? (
           <p className="py-2 text-[13px] text-text-muted">
             {platform
-              ? `No recent submissions recorded for ${platformLabel(platform)}.`
-              : "No recent submissions recorded yet."}
+              ? `No recent solved problems recorded for ${platformLabel(platform)}.`
+              : "No recent solved problems recorded yet."}
           </p>
         ) : (
           <ul className="divide-y divide-border">

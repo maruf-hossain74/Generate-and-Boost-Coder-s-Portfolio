@@ -156,6 +156,17 @@ export interface PlatformBadge {
   earnedAt?: string;
 }
 
+export interface PlatformCertification {
+  id: string;
+  name: string;
+  url: string;
+  imageUrl?: string;
+  issuer?: string;
+  /** "skill" | "role" — the ribbon printed on the certificate. */
+  tier?: string;
+  verified?: boolean;
+}
+
 export interface PortfolioPlatform {
   platform: Platform;
   handle: string;
@@ -163,6 +174,7 @@ export interface PortfolioPlatform {
   totalSolved: number;
   topics: string[];
   badges?: PlatformBadge[];
+  certifications?: PlatformCertification[];
   dayStreak: number;
   bestStreak: number;
   rating: number;

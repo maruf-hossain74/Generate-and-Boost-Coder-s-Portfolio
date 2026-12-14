@@ -177,7 +177,6 @@ router.get("/", validateQuery(LeaderboardQuerySchema), async (req: Request, res:
           codechef: u.currentCcRating || 0,
           hackerrank: u.currentHrRating || 0,
           atcoder: u.currentAtRating || 0,
-          geeksforgeeks: u.currentGfgRating || 0,
           toph: u.currentTophRating || 0,
         },
         rankChange,
@@ -276,7 +275,6 @@ router.get("/search", validateQuery(z.object({ q: z.string() })), async (req: Re
             codechef: s?.currentCcRating || 0,
             hackerrank: s?.currentHrRating || 0,
             atcoder: s?.currentAtRating || 0,
-            geeksforgeeks: s?.currentGfgRating || 0,
             toph: s?.currentTophRating || 0,
           },
         };

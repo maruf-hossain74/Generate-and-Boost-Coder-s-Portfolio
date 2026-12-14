@@ -19,13 +19,15 @@ interface LeetCodeProfileResponse {
         creationDate?: string;
       }> | null;
     } | null;
-    /** Root-level field; not available on matchedUser in the current schema. */
-    recentSubmissionList?: Array<{
+    /**
+     * Root-level accepted-submissions field. The mixed `recentSubmissionList`
+     * is not used: the feed lists solved problems only.
+     */
+    recentAcSubmissionList?: Array<{
+      id: string;
       title: string;
       titleSlug: string;
       timestamp: string;
-      statusDisplay?: string;
-      lang?: string;
     }> | null;
     userContestRanking: {
       rating: number;
@@ -88,12 +90,11 @@ export class LeetCodeFetcher extends BaseFetcher {
                     creationDate
                   }
                 }
-                recentSubmissionList(username:$username, limit: 20) {
+                recentAcSubmissionList(username:$username, limit: 20) {
+                  id
                   title
                   titleSlug
                   timestamp
-                  statusDisplay
-                  lang
                 }
                 userContestRanking(username:$username) {
                   rating
@@ -185,14 +186,15 @@ export class LeetCodeFetcher extends BaseFetcher {
           earnedAt: b.creationDate || undefined,
         }));
 
-      const recentSubmissions = (profileRes.data.data.recentSubmissionList || [])
+      // `recentAcSubmissionList` only returns accepted solves, so the feed
+      // stays free of failed attempts without shrinking below the 20-row limit.
+      const recentSubmissions = (profileRes.data.data.recentAcSubmissionList || [])
         .filter((s) => s.titleSlug && s.timestamp)
         .map((s) => ({
-          id: `${s.titleSlug}:${s.timestamp}`,
+          id: `leetcode-${s.id}`,
           name: s.title,
           url: `https://leetcode.com/problems/${s.titleSlug}/`,
-          verdict: s.statusDisplay || "",
-          language: s.lang || "",
+          verdict: "Accepted",
           submittedAt: new Date(Number(s.timestamp) * 1000),
         }));
 

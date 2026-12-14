@@ -32,6 +32,13 @@ router.get("/dashboard", clerkAuth, async (req: Request, res: Response) => {
       width: Math.round(((p.totalSolved || 0) / maxSolved) * 100),
     }));
 
+    // Sum of the platform rows the dashboard renders (GitHub excluded: its
+    // count is public repositories, not solved problems).
+    const totalSolved = platforms.reduce(
+      (sum, p) => (p.platform === "github" ? sum : sum + (p.totalSolved || 0)),
+      0
+    );
+
     const allRatings = stats
       ? [
           stats.currentCfRating,
@@ -39,7 +46,6 @@ router.get("/dashboard", clerkAuth, async (req: Request, res: Response) => {
           stats.currentCcRating || 0,
           stats.currentHrRating || 0,
           stats.currentAtRating || 0,
-          stats.currentGfgRating || 0,
           stats.currentTophRating || 0,
         ].filter((r) => r > 0)
       : [];
@@ -51,7 +57,7 @@ router.get("/dashboard", clerkAuth, async (req: Request, res: Response) => {
       ? stats.earnedPoints ||
         Math.round(
           (0.5 * avgRating +
-            0.25 * (stats.totalSolved || 0) +
+            0.25 * totalSolved +
             0.25 * (stats.bestStreak || 0)) *
             100
         ) / 100
@@ -63,7 +69,7 @@ router.get("/dashboard", clerkAuth, async (req: Request, res: Response) => {
         where: {
           OR: [
             { earnedPoints: { gt: earnedPoints } },
-            { earnedPoints: earnedPoints, totalSolved: { gt: stats?.totalSolved || 0 } },
+            { earnedPoints: earnedPoints, totalSolved: { gt: totalSolved } },
           ],
         },
       });
@@ -73,7 +79,7 @@ router.get("/dashboard", clerkAuth, async (req: Request, res: Response) => {
     return sendResponse(res, successResponse({
       stats: stats
         ? {
-            totalSolved: stats.totalSolved,
+            totalSolved: totalSolved,
             earnedPoints,
             cfRating: stats.currentCfRating,
             maxCfRating: stats.maxCfRating,

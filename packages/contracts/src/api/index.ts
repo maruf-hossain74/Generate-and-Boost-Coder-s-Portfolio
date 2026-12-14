@@ -43,7 +43,7 @@ export const AuthProfileResponseSchema = ApiResponseSchema(
 
 export const AuthUpdateProfileRequestSchema = z.object({
   displayName: z.string().max(100).optional(),
-  bio: z.string().max(500).optional(),
+  bio: z.string().max(200).optional(),
   cpfolioId: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_-]+$/).optional(),
   avatar: z.string().url().optional(),
   badges: z.array(z.string()).optional(),

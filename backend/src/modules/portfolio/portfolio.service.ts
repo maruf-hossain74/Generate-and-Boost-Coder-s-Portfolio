@@ -43,6 +43,7 @@ export async function getPortfolio(cpfolioId: string) {
         topics: true,
         topicStats: true,
         badges: true,
+        certifications: true,
         dayStreak: true,
         bestStreak: true,
         rankLabel: true,
@@ -90,6 +91,12 @@ export async function getPortfolio(cpfolioId: string) {
   }));
 
   const statsRecord = stats as Record<string, unknown> | null;
+  // Derived from the platform rows on screen so the KPI can never drift from
+  // the "Solved" column (a failed fetcher previously dropped the total).
+  const platformsTotalSolved = platforms.reduce(
+    (sum, p) => (p.platform === "github" ? sum : sum + (p.totalSolved || 0)),
+    0
+  );
   const platformsWithRatings = platforms.map((p) => {
     const ratingFields =
       PLATFORM_RATING_FIELDS[p.platform as keyof typeof PLATFORM_RATING_FIELDS];
@@ -100,6 +107,7 @@ export async function getPortfolio(cpfolioId: string) {
       totalSolved: p.totalSolved || 0,
       topics: p.topics || [],
       badges: Array.isArray(p.badges) ? p.badges : [],
+      certifications: Array.isArray(p.certifications) ? p.certifications : [],
       dayStreak: p.dayStreak || 0,
       bestStreak: p.bestStreak || 0,
       rating: ratingFields ? Number(statsRecord?.[ratingFields.current] ?? 0) : 0,
@@ -116,7 +124,7 @@ export async function getPortfolio(cpfolioId: string) {
       where: {
         OR: [
           { earnedPoints: { gt: stats.earnedPoints } },
-          { earnedPoints: stats.earnedPoints, totalSolved: { gt: stats.totalSolved || 0 } },
+          { earnedPoints: stats.earnedPoints, totalSolved: { gt: platformsTotalSolved } },
         ],
       },
     });
@@ -131,7 +139,14 @@ export async function getPortfolio(cpfolioId: string) {
 
   return {
     user,
-    stats: { ...stats, globalRank, rankPercentile, totalUsers, difficultySplit },
+    stats: {
+      ...stats,
+      totalSolved: platformsTotalSolved,
+      globalRank,
+      rankPercentile,
+      totalUsers,
+      difficultySplit,
+    },
     platforms: platformsWithRatings,
     topicMastery,
   };
@@ -276,8 +291,12 @@ export async function getPlatformRatingHistory(userId: string, platform: string)
   }));
 }
 
-/** Hard cap for the submissions feed (10 pages of 20 in the UI). */
-const SUBMISSION_FEED_LIMIT = 200;
+/**
+ * The UI shows at most 200 rows (10 pages of 20) but filters by platform on the
+ * client, so the payload has to carry every platform's rows; otherwise a
+ * narrow platform (e.g. 60 GFG solves) would be cut by the global window.
+ */
+const SUBMISSION_FEED_LIMIT = 500;
 
 export async function getSubmissions(userId: string) {
   const rows = await prisma.problemSubmission.findMany({

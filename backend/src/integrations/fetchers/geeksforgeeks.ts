@@ -10,6 +10,19 @@ interface GfGArticleCount {
   pod_solved_longest_streak?: number;
 }
 
+/** Shape of `practiceapi` solved-problems payload; grouped by difficulty. */
+interface GfGProblemEntry {
+  slug?: string;
+  pname?: string;
+  lang?: string;
+  user_subtime?: string;
+}
+
+interface GfGSubmissionsResponse {
+  status?: string;
+  result?: Record<string, Record<string, GfGProblemEntry>>;
+}
+
 /**
  * The old practice.geeksforgeeks.org domain is gone (308 -> 404). The current
  * profile page at geeksforgeeks.org/profile/{handle} embeds practice stats
@@ -91,6 +104,29 @@ export class GeeksforGeeksFetcher extends BaseFetcher {
 
       const codingScore = stats.score || 0;
 
+      // Solved practice problems. This API is POST-only, lives on a different
+      // host (absolute URL overrides the profile baseURL), and returns IST
+      // wall-clock times. A failure must not wipe the stats payload.
+      const submissionsResult = await this.makeRequest<GfGSubmissionsResponse>(
+        {
+          method: "POST",
+          url: "https://practiceapi.geeksforgeeks.org/api/v1/user/problems/submissions/",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Origin: "https://www.geeksforgeeks.org",
+            Referer: "https://www.geeksforgeeks.org/",
+          },
+          data: { handle },
+        },
+        handle
+      );
+
+      const recentSubmissions =
+        submissionsResult.error || !submissionsResult.data
+          ? []
+          : extractRecentSubmissions(submissionsResult.data);
+
       return {
         data: {
           totalSolved: stats.total_problems_solved || 0,
@@ -102,6 +138,7 @@ export class GeeksforGeeksFetcher extends BaseFetcher {
           bestStreak: stats.pod_solved_longest_streak || 0,
           topics: [],
           submissions: [],
+          ...(recentSubmissions.length > 0 ? { recentSubmissions } : {}),
         },
         error: null,
         retries: result.retries,
@@ -131,6 +168,58 @@ export class GeeksforGeeksFetcher extends BaseFetcher {
       return false;
     }
   }
+}
+
+/** IST wall-clock (`2026-12-14 00:31:04`) → UTC instant. */
+function parseIstTimestamp(value: string): Date | null {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second] = match;
+  const ms =
+    Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) - 5.5 * 60 * 60 * 1000;
+  return new Date(ms);
+}
+
+/** Newest solved problems across the difficulty buckets, max 60. */
+function extractRecentSubmissions(
+  response: GfGSubmissionsResponse
+): NonNullable<FetcherPlatformData["recentSubmissions"]> {
+  const seen = new Set<string>();
+  const submissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
+
+  for (const problems of Object.values(response.result || {})) {
+    for (const [id, problem] of Object.entries(problems || {})) {
+      if (!id || seen.has(id)) continue;
+      if (!problem.slug || !problem.pname || !problem.user_subtime) continue;
+
+      const submittedAt = parseIstTimestamp(problem.user_subtime);
+      if (!submittedAt || !Number.isFinite(submittedAt.getTime())) continue;
+
+      seen.add(id);
+      submissions.push({
+        id: `gfg-${id}`,
+        name: decodeEntities(problem.pname).trim(),
+        url: `https://www.geeksforgeeks.org/problems/${problem.slug}/${id}`,
+        verdict: "Solved",
+        language: problem.lang || "",
+        submittedAt,
+      });
+    }
+  }
+
+  return submissions
+    .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime())
+    .slice(0, 60);
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
 }
 
 function createFetchError(handle: string): FetcherError {

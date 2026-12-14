@@ -15,6 +15,12 @@ interface TophRatingStatsResponse {
   teirBounds?: Record<string, number>;
 }
 
+/** The listing truncates long titles ("Jana and the Golden..."); full names
+ *  come from the problem page and are cached for a month. */
+const PROBLEM_TITLE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const TITLE_LOOKUP_CONCURRENCY = 4;
+const problemTitleCache = new Map<string, { title: string; fetchedAt: number }>();
+
 export class TophFetcher extends BaseFetcher {
   constructor() {
     super(PLATFORM_CONFIGS_TYPED.toph);
@@ -152,6 +158,23 @@ export class TophFetcher extends BaseFetcher {
         ? extractEarnedAchievements(achievementsPage.data)
         : [];
 
+      // Accepted submissions: the filter page is server-rendered and keyed by
+      // the account id inside the profile's "Submissions" dashlet link.
+      const authorId = html.match(/\/submissions\/filter\?author=([0-9a-f]{24})/)?.[1];
+      let recentSubmissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
+      if (authorId) {
+        const submissionsPage = await this.makeRequest<string>({
+          method: "GET",
+          url: `/submissions/filter?author=${authorId}&limit=100`,
+          responseType: "text",
+        }, handle);
+
+        if (!submissionsPage.error && submissionsPage.data) {
+          recentSubmissions = extractRecentSubmissions(submissionsPage.data);
+          await this.resolveProblemTitles(recentSubmissions);
+        }
+      }
+
       return {
         data: {
           totalSolved: solvedMatch ? parseInt(solvedMatch[1], 10) : 0,
@@ -168,6 +191,8 @@ export class TophFetcher extends BaseFetcher {
           ...(achievementsPage.error || !achievementsPage.data
             ? {}
             : { badges: profileBadges }),
+          // An empty/failed feed must not delete the rows already stored.
+          ...(recentSubmissions.length > 0 ? { recentSubmissions } : {}),
         },
         error: null,
         retries: page.retries,
@@ -180,6 +205,55 @@ export class TophFetcher extends BaseFetcher {
         retries: this.config.maxRetries,
         durationMs: Date.now() - startTime,
       };
+    }
+  }
+
+  /** Replaces listing-truncated titles with the full problem-page name. */
+  private async resolveProblemTitles(
+    submissions: NonNullable<FetcherPlatformData["recentSubmissions"]>
+  ): Promise<void> {
+    const now = Date.now();
+    const slugs = [
+      ...new Set(
+        submissions
+          .map((submission) => problemSlugFromUrl(submission.url))
+          .filter((slug): slug is string => !!slug)
+      ),
+    ].filter((slug) => {
+      const cached = problemTitleCache.get(slug);
+      return !cached || now - cached.fetchedAt > PROBLEM_TITLE_CACHE_TTL_MS;
+    });
+
+    for (let i = 0; i < slugs.length; i += TITLE_LOOKUP_CONCURRENCY) {
+      await Promise.all(
+        slugs.slice(i, i + TITLE_LOOKUP_CONCURRENCY).map(async (slug) => {
+          const title = await this.fetchProblemTitle(slug);
+          if (title) problemTitleCache.set(slug, { title, fetchedAt: Date.now() });
+        })
+      );
+    }
+
+    for (const submission of submissions) {
+      const slug = problemSlugFromUrl(submission.url);
+      const cached = slug ? problemTitleCache.get(slug) : null;
+      if (cached) submission.name = cached.title;
+    }
+  }
+
+  /** Full problem name from `<title>… | Toph</title>`; "" when unavailable. */
+  private async fetchProblemTitle(slug: string): Promise<string> {
+    try {
+      const response = await this.client.get<string>(`/p/${encodeURIComponent(slug)}`, {
+        responseType: "text",
+        timeout: 10_000,
+        validateStatus: () => true,
+      });
+      if (response.status !== 200) return "";
+      const html = String(response.data);
+      const raw = html.match(/<title>([^<]*)<\/title>/i)?.[1] || "";
+      return decodeEntities(raw.replace(/\s*\|\s*Toph\s*$/i, "")).trim();
+    } catch {
+      return "";
     }
   }
 
@@ -198,8 +272,66 @@ export class TophFetcher extends BaseFetcher {
   }
 }
 
-const TOPH_BADGE_ICONS: Record<string, string> = {
-  "baby-step": "🐣",
+/**
+ * `/submissions/filter` renders one `<tr id=trSubmission<id>>` per attempt with
+ * six `<td>` cells: id, time, user, problem, language, verdict. Only accepted
+ * rows are kept, so the feed lists solved problems.
+ */
+function extractRecentSubmissions(
+  html: string
+): NonNullable<FetcherPlatformData["recentSubmissions"]> {
+  const rows =
+    html.match(/<tr id=trSubmission\d+[\s\S]*?(?=<tr id=trSubmission|<\/table>)/g) || [];
+
+  const submissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = [];
+  for (const row of rows) {
+    // `text-verdict-ac` covers both "Accepted" and Toph's "Passed".
+    if (!/text-verdict-ac/.test(row)) continue;
+
+    const id = row.match(/<tr id=trSubmission(\d+)/)?.[1];
+    const timestamp = row.match(/data-timestamp=(\d+)/)?.[1];
+    const problem = row.match(/<a href=\/p\/([^>\s]+)>([^<]*)<\/a>/);
+    if (!id || !timestamp || !problem) continue;
+
+    const cells = row.split(/<td/).slice(1).map((cell) => cell.replace(/^[^>]*>/, ""));
+    const verdictIndex = cells.findIndex((cell) => /text-verdict-/.test(cell));
+    const language = verdictIndex > 0 ? stripTags(cells[verdictIndex - 1]) : "";
+    const verdict = stripTags(cells[verdictIndex] || "")
+      .replace(/\s+on\s+test\s+\d+.*$/i, "")
+      .trim();
+
+    submissions.push({
+      id: `toph-${id}`,
+      name: decodeEntities(problem[2]).trim(),
+      url: `https://toph.co/p/${problem[1]}`,
+      verdict: verdict || "Accepted",
+      language,
+      submittedAt: new Date(Number(timestamp) * 1000),
+    });
+  }
+  return submissions;
+}
+
+function stripTags(value: string): string {
+  return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function problemSlugFromUrl(url: string): string | null {
+  const slug = url.split("/p/")[1];
+  return slug ? slug.replace(/[?#].*$/, "") : null;
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+}
+
+const TOPH_BADGE_ICONS: Record<string, string> = {  "baby-step": "🐣",
   "first-submission": "📝",
   "night-owl": "🦉",
   "say-cheese": "📸",

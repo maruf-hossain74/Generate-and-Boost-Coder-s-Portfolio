@@ -18,6 +18,19 @@ interface HackerRankBadgesResponse {
   models?: HackerRankBadge[];
 }
 
+/** Newest solved challenges; the endpoint ignores `offset` and caps at 20. */
+interface HackerRankRecentChallenge {
+  name: string;
+  ch_slug: string;
+  created_at: string;
+  con_slug?: string;
+  url: string;
+}
+
+interface HackerRankRecentChallengesResponse {
+  models?: HackerRankRecentChallenge[];
+}
+
 /** Domain-specific glyphs so star tracks are distinguishable at a glance. */
 const DOMAIN_ICONS: Record<string, string> = {
   cpp: "⚙️",
@@ -161,6 +174,46 @@ function decodeEntities(value: string): string {
     .replace(/&nbsp;/g, " ");
 }
 
+/**
+ * Certifications are server-rendered in the profile's "Certifications" card:
+ * `<a class="certificate-link hacker-certificate" href="/certificates/<id>">`
+ * wrapping the name, a "Verified" mark and a skill/role ribbon. HackerRank has
+ * no public certificates API, so the profile HTML is the only source. Images
+ * live on the downloads CDN and can be derived from the certificate id.
+ */
+function extractCertifications(
+  html: string
+): NonNullable<FetcherPlatformData["certifications"]> {
+  const pattern =
+    /<a[^>]*class="[^"]*hacker-certificate[^"]*"[^>]*href="\/certificates\/([^"?#]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  const certifications: NonNullable<FetcherPlatformData["certifications"]> = [];
+  const seen = new Set<string>();
+
+  for (const match of html.matchAll(pattern)) {
+    const id = match[1].trim();
+    const body = match[2];
+    if (!id || seen.has(id)) continue;
+
+    const rawName = (body.match(/Certificate:\s*<\/span>\s*([^<]+)</) || [])[1];
+    const name = rawName ? decodeEntities(rawName).trim() : "";
+    if (!name) continue;
+
+    const tier = (body.match(/certificate_v3-ribbon">([^<]*)</) || [])[1]?.trim();
+    seen.add(id);
+    certifications.push({
+      id: `hackerrank-${id}`,
+      name,
+      url: `https://www.hackerrank.com/certificates/${id}`,
+      imageUrl: `https://downloads.hackerrank.com/certificates/${id}`,
+      issuer: "HackerRank",
+      ...(tier ? { tier } : {}),
+      ...(body.includes("heading-verified") ? { verified: true } : {}),
+    });
+  }
+
+  return certifications;
+}
+
 export class HackerRankFetcher extends BaseFetcher {
   constructor() {
     super(PLATFORM_CONFIGS_TYPED.hackerrank);
@@ -172,7 +225,7 @@ export class HackerRankFetcher extends BaseFetcher {
     try {
       // The profile HTML carries solved counts; the REST endpoint carries the
       // per-domain star badges shown in the profile's "Badges" panel.
-      const [result, badgeResult] = await Promise.all([
+      const [result, badgeResult, recentResult] = await Promise.all([
         this.makeRequest<string>({
           method: "GET",
           url: `/profile/${handle}`,
@@ -181,6 +234,12 @@ export class HackerRankFetcher extends BaseFetcher {
         this.makeRequest<HackerRankBadgesResponse>({
           method: "GET",
           url: `/rest/hackers/${encodeURIComponent(handle)}/badges`,
+          headers: { Accept: "application/json" },
+        }, handle),
+        // Solved challenges only; this feed has no per-attempt verdicts.
+        this.makeRequest<HackerRankRecentChallengesResponse>({
+          method: "GET",
+          url: `/rest/hackers/${encodeURIComponent(handle)}/recent_challenges?offset=0&limit=20`,
           headers: { Accept: "application/json" },
         }, handle),
       ]);
@@ -264,6 +323,23 @@ export class HackerRankFetcher extends BaseFetcher {
         (a, b) => (b.stars || 0) - (a.stars || 0) || a.name.localeCompare(b.name)
       );
 
+      // The profile page is the only source, so a successful fetch is
+      // authoritative — an empty list clears certificates the user removed.
+      const certifications = extractCertifications(result.data);
+
+      const recentSubmissions: NonNullable<FetcherPlatformData["recentSubmissions"]> = (
+        recentResult.data?.models || []
+      )
+        .filter((challenge) => challenge.ch_slug && challenge.created_at)
+        .map((challenge) => ({
+          id: `hackerrank-${challenge.ch_slug}`,
+          name: challenge.name.trim(),
+          url: `https://www.hackerrank.com${challenge.url}`,
+          verdict: "Solved",
+          submittedAt: new Date(challenge.created_at),
+        }))
+        .filter((submission) => Number.isFinite(submission.submittedAt.getTime()));
+
       return {
         data: {
           totalSolved,
@@ -278,6 +354,9 @@ export class HackerRankFetcher extends BaseFetcher {
           // A failed badge request keeps the previously stored stars instead
           // of wiping them on a transient error.
           ...(badgeResult.error ? {} : { badges: profileBadges }),
+          certifications,
+          // An empty/failed feed must not delete the rows already stored.
+          ...(recentSubmissions.length > 0 ? { recentSubmissions } : {}),
         },
         error: null,
         retries: result.retries,
